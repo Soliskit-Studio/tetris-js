@@ -556,7 +556,7 @@ def verify_main():
     if token:
         headers["Authorization"] = "Bearer " + token
     request = urllib.request.Request(
-        "https://api.github.com/repos/soliskit/tetris-js-clean/commits/main",
+        "https://api.github.com/repos/soliskit/tetris-js/commits/main",
         headers=headers,
     )
     with urllib.request.urlopen(request, timeout=20) as response:
@@ -565,7 +565,7 @@ def verify_main():
     if not isinstance(sha, str) or len(sha) != 40:
         raise RuntimeError("current main unverifiable")
     return {
-        "url": "https://api.github.com/repos/soliskit/tetris-js-clean/commits/main",
+        "url": "https://api.github.com/repos/soliskit/tetris-js/commits/main",
         "sha": sha,
     }
 
