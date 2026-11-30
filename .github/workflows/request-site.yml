@@ -33,4 +33,4 @@ jobs:
             --header "Authorization: Bearer $SITE_PUBLISH_TOKEN" \
             --header 'Content-Type: application/json' \
             --data "$body" \
-            https://api.github.com/repos/soliskit/soliskit.github.io/actions/workflows/pages.yml/dispatches
+            https://api.github.com/repos/soliskit/soliskit-site-clean/actions/workflows/pages.yml/dispatches

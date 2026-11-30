@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   qualify:
-    if: github.repository == 'soliskit/tetris-js' && github.run_attempt == 1
+    if: github.repository == 'soliskit/tetris-js-clean' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
