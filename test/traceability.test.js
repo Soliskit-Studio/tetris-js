@@ -101,7 +101,7 @@ void test('the browser tests run in WebKit at iPhone size [QA-4]', () => {
   );
   assert.match(
     config,
-    /browserName: 'webkit', viewport: \{ width: 430, height: 932 \}/
+    /browserName: 'webkit',\s+viewport: \{\s*width: 430,\s*height: 932,?\s*\}/
   );
   const workflow = fs.readFileSync(
     path.join(root, '.github/workflows/pages.yml'),
