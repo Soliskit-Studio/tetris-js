@@ -16,8 +16,13 @@ export default defineConfig({
     {
       // The oldest supported device, on Safari's engine.
       name: 'iphone-14-pro-max-webkit',
-      // prettier-ignore
-      use: { browserName: 'webkit', viewport: { width: 430, height: 932 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }
+      use: {
+        browserName: 'webkit',
+        viewport: { width: 430, height: 932 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true
+      }
     },
     {
       // The same phone on Chromium, which also runs the tests that need

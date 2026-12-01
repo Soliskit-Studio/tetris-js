@@ -700,20 +700,50 @@ void test('frame-size bounds and truncated frame cannot be accepted [QA-2]', () 
     }
   });
 });
-// prettier-ignore
-void test('source links are surfaced as an unresolved domain form [QA-2]',{skip:process.platform==='win32'?'symbolic-link privilege is a separate Windows cell':false},()=> { temporary(folder=>{
-  gameFixture(folder);
-  fs.symlinkSync('logic.js',path.join(folder,'public/game/alias.js'));
-  assert.throws(()=>C.inventory(folder),/source-domain link/);
-}); });
-// prettier-ignore
-void test('evidence symlinks cannot supply a terminal frame [QA-2]',{skip:process.platform==='win32'?'symbolic-link privilege is a separate Windows cell':false},()=> { temporary(folder=>{
-  const outside=path.join(folder,'outside');
-  fs.writeFileSync(outside,Buffer.alloc(128));
-  fs.mkdirSync(path.join(folder,'evidence'));
-  fs.symlinkSync(outside,path.join(folder,'evidence/0000000000000000.frame'));
-  assert.throws(()=>{ C.readEvidence(path.join(folder,'evidence'),randomBytes(16),123,()=>{}); });
-}); });
+void test(
+  'source links are surfaced as an unresolved domain form [QA-2]',
+  {
+    skip:
+      process.platform === 'win32'
+        ? 'symbolic-link privilege is a separate Windows cell'
+        : false
+  },
+  () => {
+    temporary((folder) => {
+      gameFixture(folder);
+      fs.symlinkSync('logic.js', path.join(folder, 'public/game/alias.js'));
+      assert.throws(() => C.inventory(folder), /source-domain link/);
+    });
+  }
+);
+void test(
+  'evidence symlinks cannot supply a terminal frame [QA-2]',
+  {
+    skip:
+      process.platform === 'win32'
+        ? 'symbolic-link privilege is a separate Windows cell'
+        : false
+  },
+  () => {
+    temporary((folder) => {
+      const outside = path.join(folder, 'outside');
+      fs.writeFileSync(outside, Buffer.alloc(128));
+      fs.mkdirSync(path.join(folder, 'evidence'));
+      fs.symlinkSync(
+        outside,
+        path.join(folder, 'evidence/0000000000000000.frame')
+      );
+      assert.throws(() => {
+        C.readEvidence(
+          path.join(folder, 'evidence'),
+          randomBytes(16),
+          123,
+          () => {}
+        );
+      });
+    });
+  }
+);
 void test('excludes cannot omit a required source even with zero native floors [QA-2]', () => {
   temporary((folder) => {
     gameFixture(folder);
@@ -1875,36 +1905,65 @@ const pinnedNode = jsonString(
 // Current-base zero-byte stand-in only. Historical issue329 reported no report
 // at b6a5000; exact historical filename/bytes were not supplied. That mismatch
 // stays open. This observed baseline is not product coverage acceptance.
-// prettier-ignore
-void test('current-base native zero-byte stand-in observation remains separate from corrected membership rejection [QA-2]',
-  {skip:process.version!=='v'+pinnedNode?`stand-in observation is specifically Node v${pinnedNode}`:false},
-  ()=> { temporary(folder=>{
-    gameFixture(folder);
-    fs.mkdirSync(path.join(folder,'empty-tests'));
-    fs.writeFileSync(path.join(folder,'empty-tests/empty.test.mjs'),'');
-    const baseline=spawnSync(process.execPath,[...flags,'empty-tests'],{
-      cwd:folder,encoding:'utf8',timeout:20000,maxBuffer:1024*1024,
+void test(
+  'current-base native zero-byte stand-in observation remains separate from corrected membership rejection [QA-2]',
+  {
+    skip:
+      process.version !== 'v' + pinnedNode
+        ? `stand-in observation is specifically Node v${pinnedNode}`
+        : false
+  },
+  () => {
+    temporary((folder) => {
+      gameFixture(folder);
+      fs.mkdirSync(path.join(folder, 'empty-tests'));
+      fs.writeFileSync(path.join(folder, 'empty-tests/empty.test.mjs'), '');
+      const baseline = spawnSync(process.execPath, [...flags, 'empty-tests'], {
+        cwd: folder,
+        encoding: 'utf8',
+        timeout: 20000,
+        maxBuffer: 1024 * 1024
+      });
+      assert.ifError(baseline.error);
+      assert.equal(baseline.status, 0, baseline.stderr);
+      assert.doesNotMatch(
+        baseline.stderr,
+        /node:test run\(\) is being called recursively/
+      );
+      // Match the measured native presentation, not the historical no-report claim.
+      // A file-level pass and an empty 100% table do not exercise game sources.
+      assert.match(baseline.stdout, /empty-tests[\\/]empty\.test\.mjs/);
+      assert.match(baseline.stdout, /tests 1(?:\r?\n|$)/);
+      assert.match(baseline.stdout, /pass 1(?:\r?\n|$)/);
+      assert.match(baseline.stdout, /fail 0(?:\r?\n|$)/);
+      assert.match(baseline.stdout, /start of coverage report/);
+      assert.match(baseline.stdout, /end of coverage report/);
+      const coverageLines = baseline.stdout
+        .split(/\r?\n/)
+        .filter((line) => line.includes('|'));
+      assert.equal(
+        coverageLines.length,
+        2,
+        'expected header and all-files row only, no source rows'
+      );
+      assert.match(
+        coverageLines[0],
+        /file\s*\|\s*line %\s*\|\s*branch %\s*\|\s*funcs %\s*\|\s*uncovered lines/
+      );
+      assert.match(
+        coverageLines[1],
+        /all files\s*\|\s*100\.00\s*\|\s*100\.00\s*\|\s*100\.00\s*\|\s*$/
+      );
+      const corrected = run(folder, ['empty-tests']);
+      assert.ifError(corrected.error);
+      assert.notEqual(corrected.status, 0);
+      assert.match(
+        corrected.stderr,
+        /QA-2 observer incomplete: required source membership missing/
+      );
     });
-    assert.ifError(baseline.error);
-    assert.equal(baseline.status,0,baseline.stderr);
-    assert.doesNotMatch(baseline.stderr,/node:test run\(\) is being called recursively/);
-    // Match the measured native presentation, not the historical no-report claim.
-    // A file-level pass and an empty 100% table do not exercise game sources.
-    assert.match(baseline.stdout,/empty-tests[\\/]empty\.test\.mjs/);
-    assert.match(baseline.stdout,/tests 1(?:\r?\n|$)/);
-    assert.match(baseline.stdout,/pass 1(?:\r?\n|$)/);
-    assert.match(baseline.stdout,/fail 0(?:\r?\n|$)/);
-    assert.match(baseline.stdout,/start of coverage report/);
-    assert.match(baseline.stdout,/end of coverage report/);
-    const coverageLines=baseline.stdout.split(/\r?\n/).filter(line=>line.includes('|'));
-    assert.equal(coverageLines.length,2,'expected header and all-files row only, no source rows');
-    assert.match(coverageLines[0],/file\s*\|\s*line %\s*\|\s*branch %\s*\|\s*funcs %\s*\|\s*uncovered lines/);
-    assert.match(coverageLines[1],/all files\s*\|\s*100\.00\s*\|\s*100\.00\s*\|\s*100\.00\s*\|\s*$/);
-    const corrected=run(folder,['empty-tests']);
-    assert.ifError(corrected.error);
-    assert.notEqual(corrected.status,0);
-    assert.match(corrected.stderr,/QA-2 observer incomplete: required source membership missing/);
-  }); });
+  }
+);
 void test('an observable source-map text conflict cannot lend required disk-source membership [QA-2]', () => {
   temporary((folder) => {
     const model = observerModel(folder, { mappedText: true });
