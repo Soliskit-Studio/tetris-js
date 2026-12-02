@@ -215,6 +215,8 @@ test('production server serves generated files and refuses raw gameplay fallback
     '/game/gameManager.js',
     '/.release-evidence/release.json',
     '/../package.json',
+    '/%00%2f..%2fapp.js',
+    '/%00%2f..%2findex.html',
     '/missing.js'
   ])
     assert.equal((await fetch(base + file)).status, 404, file);

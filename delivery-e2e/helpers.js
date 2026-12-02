@@ -4,7 +4,8 @@ import path from 'node:path';
 import { generateRelease } from '../scripts/generate-release.mjs';
 import { stop } from 'esbuild';
 import { createHash } from 'node:crypto';
-import express from 'express';
+import http from 'node:http';
+import { requestPath, serveStatic } from '../scripts/static-file-server.js';
 export const hash = (value) => createHash('sha256').update(value).digest('hex');
 export async function derivedRelease(tag) {
   if (!['A', 'B'].includes(tag)) throw new Error('unexpected fixture tag');
@@ -131,19 +132,39 @@ export async function serverFor(directory, scope) {
     hold: null,
     corrupt: false
   };
-  const app = express();
-  app.use(scope, async (request, response, next) => {
-    state.requests.push({ path: request.path, deny: state.deny });
-    if (state.deny)
-      return response
-        .status(503)
-        .set('x-delivery-denial', 'active')
-        .send('DENIED');
-    if (request.path === '/harness.html')
-      return response
-        .type('html')
-        .send('<!doctype html><title>Private test harness</title>');
-    if (request.path === '/sw.js') {
+  const handle = async (request, response) => {
+    const fullPath = requestPath(request);
+    if (fullPath === null) {
+      // 404, unrecorded, for an unparsable target. Express matched, except
+      // on an absolute-form target with an invalid port, which it served (200).
+      response.writeHead(404).end();
+      return;
+    }
+    let relative;
+    if (scope === '/') relative = fullPath;
+    else if (fullPath.startsWith(scope))
+      relative = '/' + fullPath.slice(scope.length);
+    else if (fullPath + '/' === scope) relative = '/';
+    else {
+      response.writeHead(404, { 'Content-Type': 'text/plain; charset=UTF-8' });
+      response.end('Cannot GET ' + fullPath);
+      return;
+    }
+    state.requests.push({ path: relative, deny: state.deny });
+    if (state.deny) {
+      response.writeHead(503, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'x-delivery-denial': 'active'
+      });
+      response.end('DENIED');
+      return;
+    }
+    if (relative === '/harness.html') {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      response.end('<!doctype html><title>Private test harness</title>');
+      return;
+    }
+    if (relative === '/sw.js') {
       if (state.hold) await state.hold.promise;
       let worker = fs.readFileSync(path.join(state.directory, 'sw.js'), 'utf8');
       if (state.corrupt) {
@@ -154,11 +175,23 @@ export async function serverFor(directory, scope) {
         const changed = (body[0] === 'A' ? 'B' : 'A') + body.slice(1);
         worker = worker.replace(match[0], () => "body: '" + changed + "'");
       }
-      return response.set('Cache-Control', 'no-store').type('js').send(worker);
+      response.writeHead(200, {
+        'Content-Type': 'text/javascript; charset=utf-8',
+        'Cache-Control': 'no-store'
+      });
+      response.end(worker);
+      return;
     }
-    return express.static(state.directory)(request, response, next);
+    await serveStatic(request, response, state.directory, relative);
+  };
+  const server = http.createServer((request, response) => {
+    handle(request, response).catch((error) => {
+      if (!response.headersSent) response.writeHead(500);
+      response.end();
+      console.error(error);
+    });
   });
-  const server = app.listen(0, '127.0.0.1');
+  server.listen(0, '127.0.0.1');
   async function closeServer() {
     state.hold?.release();
     server.closeAllConnections();

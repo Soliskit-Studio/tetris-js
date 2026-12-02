@@ -1,0 +1,258 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
+
+// Static file serving on node:http with the semantics the test suites rely
+// on, mirroring what express.static provided: GET/HEAD only, index.html for
+// directory requests, a redirect when a directory is requested without its
+// trailing slash, entity tags with conditional-request handling, and
+// traversal outside the served root rejected.
+
+// Values verified against express.static (send 1.2.1, mime-types 3.0.2):
+// .svg and .xml carry no charset there, .webmanifest does.
+const TYPES = new Map([
+  ['.html', 'text/html'],
+  ['.htm', 'text/html'],
+  ['.js', 'text/javascript'],
+  ['.mjs', 'text/javascript'],
+  ['.css', 'text/css'],
+  ['.json', 'application/json'],
+  ['.map', 'application/json'],
+  ['.png', 'image/png'],
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.gif', 'image/gif'],
+  ['.webp', 'image/webp'],
+  ['.svg', 'image/svg+xml'],
+  ['.ico', 'image/vnd.microsoft.icon'],
+  ['.webmanifest', 'application/manifest+json'],
+  ['.xml', 'application/xml'],
+  ['.md', 'text/markdown'],
+  ['.txt', 'text/plain'],
+  ['.mp3', 'audio/mpeg'],
+  ['.ogg', 'audio/ogg'],
+  ['.wav', 'audio/wav'],
+  ['.mp4', 'video/mp4'],
+  ['.woff', 'font/woff'],
+  ['.woff2', 'font/woff2'],
+  ['.ttf', 'font/ttf'],
+  ['.wasm', 'application/wasm']
+]);
+
+/**
+ * @param {string} file file name or path
+ * @returns {string} Content-Type value including charset for text types
+ */
+export function contentTypeFor(file) {
+  const type = TYPES.get(path.extname(file).toLowerCase());
+  if (type === undefined) return 'application/octet-stream';
+  return type.startsWith('text/') ||
+    type === 'application/json' ||
+    type === 'application/manifest+json'
+    ? type + '; charset=utf-8'
+    : type;
+}
+
+/**
+ * Path of the request target as the client sent it, without the query.
+ * Origin-form targets keep their slashes ("//x" stays a path, as in
+ * Express); anything unparsable gives null instead of throwing.
+ * @param {import('node:http').IncomingMessage} request
+ * @returns {string | null}
+ */
+export function requestPath(request) {
+  const target = request.url ?? '/';
+  try {
+    return new URL(
+      target.startsWith('/') ? 'http://localhost' + target : target
+    ).pathname;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Weak entity tag in the same shape express used: length and mtime in hex.
+ * @param {fs.Stats} stats
+ * @returns {string}
+ */
+function entityTag(stats) {
+  return (
+    'W/"' +
+    stats.size.toString(16) +
+    '-' +
+    stats.mtime.getTime().toString(16) + // the rounded value etag/send used
+    '"'
+  );
+}
+
+/**
+ * @param {import('node:http').IncomingMessage} request
+ * @param {string} etag
+ * @param {fs.Stats} stats
+ * @returns {boolean} true when a 304 Not Modified answers the request
+ */
+function isFresh(request, etag, stats) {
+  const noneMatch = request.headers['if-none-match'];
+  if (noneMatch !== undefined) {
+    return noneMatch
+      .split(',')
+      .map((candidate) => candidate.trim())
+      .some(
+        (candidate) =>
+          candidate === '*' || candidate === etag || candidate === etag.slice(2) // strong form of the weak tag
+      );
+  }
+  const modifiedSince = request.headers['if-modified-since'];
+  if (modifiedSince !== undefined) {
+    const since = Date.parse(modifiedSince);
+    // Compare at the precision Last-Modified was sent with, as fresh() did.
+    return (
+      !Number.isNaN(since) && Date.parse(stats.mtime.toUTCString()) <= since
+    );
+  }
+  return false;
+}
+
+/**
+ * Resolves a request path against the served root.
+ * @param {string} root absolute directory to serve
+ * @param {string} pathname mount-relative request path starting with '/'
+ * @returns {string | null} absolute path inside root, or null when invalid
+ */
+function resolveInside(root, pathname) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  if (decoded.includes('\0')) return null;
+  // Like send: a path that climbs above the root is refused, not clamped.
+  if (path.posix.normalize('./' + decoded).split('/')[0] === '..') return null;
+  const relative = path.posix.normalize(decoded).replace(/^\/+/, '');
+  // express.static ignores dotfiles by default; keep that.
+  if (relative.split('/').some((segment) => segment.startsWith('.'))) {
+    return null;
+  }
+  const absolute = path.join(root, relative);
+  if (absolute !== root && !absolute.startsWith(root + path.sep)) return null;
+  return absolute;
+}
+
+/**
+ * Sends a plain-text response.
+ * @param {import('node:http').ServerResponse} response
+ * @param {number} status
+ * @param {string} body
+ */
+function sendText(response, status, body) {
+  response.writeHead(status, {
+    'Content-Type': 'text/plain; charset=UTF-8',
+    'Content-Length': Buffer.byteLength(body)
+  });
+  response.end(body);
+}
+
+/**
+ * Serves one request from a directory. Handles GET and HEAD only.
+ * @param {import('node:http').IncomingMessage} request
+ * @param {import('node:http').ServerResponse} response
+ * @param {string} root absolute directory to serve
+ * @param {string} pathname mount-relative request path starting with '/'
+ * @returns {Promise<void>}
+ */
+export async function serveStatic(request, response, root, pathname) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    sendText(
+      response,
+      404,
+      'Cannot ' + String(request.method) + ' ' + pathname
+    );
+    return;
+  }
+  // Resolved as serve-static did; "dist/" or "a/./b" broke the prefix check.
+  let absolute = resolveInside(path.resolve(root), pathname);
+  if (absolute === null) {
+    sendText(response, 404, 'Cannot GET ' + pathname);
+    return;
+  }
+  const stat = (/** @type {string} */ target) => {
+    try {
+      return fs.statSync(target, { throwIfNoEntry: false });
+    } catch {
+      return undefined; // ENOTDIR, EINVAL: treat as absent, like send does
+    }
+  };
+  let stats = stat(absolute);
+  if (stats?.isDirectory()) {
+    // Redirect on the path the client sent, mount prefix included, as
+    // serve-static did; this also redirects a bare mount path ("/nested/app").
+    const sent = requestPath(request) ?? pathname;
+    if (!sent.endsWith('/')) {
+      const queryIndex = request.url?.indexOf('?') ?? -1;
+      const query =
+        queryIndex === -1 ? '' : String(request.url).slice(queryIndex);
+      // Collapse leading slashes so the Location is never "//host/...".
+      const location = (sent + '/').replace(/^\/+/, '/') + query;
+      response.writeHead(301, { Location: location });
+      response.end();
+      return;
+    }
+    absolute = path.join(absolute, 'index.html');
+    stats = stat(absolute);
+  }
+  if (!stats?.isFile()) {
+    sendText(response, 404, 'Cannot GET ' + pathname);
+    return;
+  }
+  const etag = entityTag(stats);
+  const headers = {
+    'Content-Type': contentTypeFor(absolute),
+    'Content-Length': stats.size,
+    ETag: etag,
+    'Last-Modified': stats.mtime.toUTCString(),
+    'Cache-Control': 'public, max-age=0'
+  };
+  if (isFresh(request, etag, stats)) {
+    response.writeHead(304, {
+      ETag: etag,
+      'Last-Modified': stats.mtime.toUTCString(),
+      'Cache-Control': 'public, max-age=0'
+    });
+    response.end();
+    return;
+  }
+  if (request.method === 'HEAD' || stats.size === 0) {
+    response.writeHead(200, headers);
+    response.end();
+    return;
+  }
+  // Synchronous on purpose: pipeline() must attach in this tick.
+  let fd;
+  try {
+    fd = fs.openSync(absolute, 'r');
+  } catch {
+    sendText(response, 404, 'Cannot GET ' + pathname);
+    return;
+  }
+  response.writeHead(200, headers);
+  const source = fs.createReadStream(absolute, {
+    fd,
+    start: 0,
+    end: stats.size - 1
+  });
+  try {
+    // Send exactly the bytes Content-Length announced, and close the file
+    // when the client goes away; send did both.
+    await pipeline(source, response);
+  } catch (error) {
+    source.destroy();
+    const code = /** @type {NodeJS.ErrnoException} */ (error).code;
+    if (
+      code !== 'ERR_STREAM_PREMATURE_CLOSE' &&
+      code !== 'ERR_STREAM_UNABLE_TO_PIPE'
+    )
+      throw error;
+  }
+}
