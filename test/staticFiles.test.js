@@ -31,7 +31,7 @@ const serviceWorker = read('sw.js')
 const appShell = jsonArray(
   JSON.parse(
     present(
-      serviceWorker.match(/const APP_SHELL = (\[[\s\S]*?\]);/)
+      serviceWorker.match(/const APP_SHELL = (\[[\s\S]*?\]);?/)
     )[1].replace(/'/g, '"')
   )
 ).map((file) => jsonString(file))

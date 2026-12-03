@@ -90,7 +90,7 @@ void test('npm run test:e2e enforces 100% browser coverage of the page script [Q
     path.join(root, 'scripts/browser-coverage.js'),
     'utf8'
   )
-  assert.match(script, /export const THRESHOLD = 100;/)
+  assert.match(script, /export const THRESHOLD = 100;?\n/)
   assert.match(script, /\['lines', 'branches', 'functions'\]/)
 })
 
