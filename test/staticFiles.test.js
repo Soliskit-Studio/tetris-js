@@ -63,7 +63,7 @@ void test('the page preloads exactly the modules script.js imports, directly or 
   /** @param {string} file */
   const visit = (file) => {
     for (const [, specifier] of read(file).matchAll(
-      /^import\s[\s\S]*?from\s+'(\.[^']+)';$/gm
+      /^import\s[\s\S]*?from\s+'(\.[^']+)';?$/gm
     )) {
       const target = path.posix.join(path.posix.dirname(file), specifier)
       if (!imported.has(target)) {
