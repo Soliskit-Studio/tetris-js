@@ -108,7 +108,7 @@ void test('the browser tests run in WebKit at iPhone size [QA-4]', () => {
     'utf8'
   )
   const lock = readJson('package-lock.json')
-  const playwrightVersion = jsonString(
+  jsonString(
     jsonObject(jsonObject(lock.packages)['node_modules/playwright']).version
   )
   assert.ok(
@@ -116,7 +116,7 @@ void test('the browser tests run in WebKit at iPhone size [QA-4]', () => {
   )
   assert.ok(
     workflow.includes(
-      `require('playwright/package.json').version==='${playwrightVersion}'`
+      "require('playwright/package.json').version===require('./package-lock.json').packages['node_modules/playwright'].version"
     )
   )
   for (const configName of [
