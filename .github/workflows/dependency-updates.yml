@@ -82,7 +82,8 @@ jobs:
           # and this branch must not proceed silently.
           git diff --quiet package.json || { echo "track A must be lockfile-only but package.json changed"; exit 1; }
           cp package-lock.json /tmp/lock-after.json   # post-update lockfile = wanted versions for classification
-          git add package.json package-lock.json
+          python3 .github/offline-current/regen-manifest.py
+          git add package.json package-lock.json .github/offline-current/browser-dependencies.json
           git commit -m "Update dependencies within existing constraints
 
           Why: daily inventory found compatible updates in the resolved tree
@@ -188,7 +189,8 @@ jobs:
           if(diffs.length){console.error(diffs.join("\n"));process.exit(1);}
           console.log("post-diff guard ok: only intended spec changes, styles preserved");
           GUARD
-          git add package.json package-lock.json
+          python3 .github/offline-current/regen-manifest.py
+          git add package.json package-lock.json .github/offline-current/browser-dependencies.json
           git commit -m "Update direct dependencies to latest same-major versions
 
           Why: newer same-major versions blocked by declared ranges
@@ -261,7 +263,8 @@ jobs:
               git branch -D "$BRANCH"
               continue
             fi
-            git add package.json package-lock.json
+            python3 .github/offline-current/regen-manifest.py
+            git add package.json package-lock.json .github/offline-current/browser-dependencies.json
             git commit -m "Update $pkg to latest major
 
             Why: new major version available (daily inventory)
