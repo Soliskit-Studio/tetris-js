@@ -1,8 +1,8 @@
 // Copies are new instances that share rotations and wallKickData; neither
 // array is mutated.
 
-import { position } from './position.js';
-import { cellAt } from './gameState.js';
+import { position } from './position.js'
+import { cellAt } from './gameState.js'
 
 /** @typedef {import('./position.js').Position} Position */
 /** @typedef {import('./gameState.js').Board} Board */
@@ -23,7 +23,7 @@ import { cellAt } from './gameState.js';
  * @returns {boolean} Whether the cell is on the board and empty.
  */
 function isFree(gameBoard, row, column) {
-  return cellAt(gameBoard, row, column)?.isFilled === false;
+  return cellAt(gameBoard, row, column)?.isFilled === false
 }
 
 export class Tetromino {
@@ -35,15 +35,15 @@ export class Tetromino {
     position: pos = position(0, 0),
     rotationState = 0
   }) {
-    this.color = color;
-    this.position = pos;
-    this.rotations = rotations;
-    this.rotationState = rotationState;
-    this.wallKickData = wallKickData;
+    this.color = color
+    this.position = pos
+    this.rotations = rotations
+    this.rotationState = rotationState
+    this.wallKickData = wallKickData
   }
 
   get shape() {
-    return this.rotations[this.rotationState];
+    return this.rotations[this.rotationState]
   }
 
   copy() {
@@ -53,7 +53,7 @@ export class Tetromino {
       rotations: this.rotations,
       rotationState: this.rotationState,
       wallKickData: this.wallKickData
-    });
+    })
   }
 
   /**
@@ -61,14 +61,11 @@ export class Tetromino {
    * @returns {Tetromino}
    */
   spawned(columns) {
-    const piece = this.copy();
-    const width = this.rotations[0][0].length;
-    piece.rotationState = 0;
-    piece.position = position(
-      0,
-      Math.max(0, Math.trunc((columns - width) / 2))
-    );
-    return piece;
+    const piece = this.copy()
+    const width = this.rotations[0][0].length
+    piece.rotationState = 0
+    piece.position = position(0, Math.max(0, Math.trunc((columns - width) / 2)))
+    return piece
   }
 
   /**
@@ -78,19 +75,19 @@ export class Tetromino {
    */
   static cells(shape, pos) {
     /** @type {Position[]} */
-    const result = [];
+    const result = []
     shape.forEach((blocks, row) => {
       blocks.forEach((filled, column) => {
         if (filled) {
-          result.push(position(pos.row + row, pos.column + column));
+          result.push(position(pos.row + row, pos.column + column))
         }
-      });
-    });
-    return result;
+      })
+    })
+    return result
   }
 
   get cells() {
-    return Tetromino.cells(this.shape, this.position);
+    return Tetromino.cells(this.shape, this.position)
   }
 
   /**
@@ -102,7 +99,7 @@ export class Tetromino {
   static fits(shape, pos, gameBoard) {
     return Tetromino.cells(shape, pos).every((cell) =>
       isFree(gameBoard, cell.row, cell.column)
-    );
+    )
   }
 
   /**
@@ -111,7 +108,7 @@ export class Tetromino {
    * @returns {boolean}
    */
   fits(gameBoard, pos = this.position) {
-    return Tetromino.fits(this.shape, pos, gameBoard);
+    return Tetromino.fits(this.shape, pos, gameBoard)
   }
 
   // How many rows the piece can fall before it lands. Finds the cells once
@@ -122,14 +119,14 @@ export class Tetromino {
    * @returns {number}
    */
   dropDistance(gameBoard) {
-    const cells = this.cells;
-    let rows = 0;
+    const cells = this.cells
+    let rows = 0
     while (
       cells.every((cell) => isFree(gameBoard, cell.row + rows + 1, cell.column))
     ) {
-      rows += 1;
+      rows += 1
     }
-    return rows;
+    return rows
   }
 
   // Rotates this piece in place. Tries the requested direction with its SRS
@@ -143,10 +140,10 @@ export class Tetromino {
     // A piece with one rotation state, the O piece, never turns (PCE-4).
     // Leaving early also keeps its position object, so the page can tell
     // nothing changed and skips the redraw (DSP-3).
-    if (this.rotations.length === 1) return;
-    const count = this.rotations.length;
-    const clockwise = (this.rotationState + 1) % count;
-    const counterClockwise = (this.rotationState + count - 1) % count;
+    if (this.rotations.length === 1) return
+    const count = this.rotations.length
+    const clockwise = (this.rotationState + 1) % count
+    const counterClockwise = (this.rotationState + count - 1) % count
     /** @type {Array<[number, Position[]]>} */
     const attempts = [
       [clockwise, this.wallKickData[this.rotationState]],
@@ -156,18 +153,18 @@ export class Tetromino {
           position(-kick.row, -kick.column)
         )
       ]
-    ];
-    if (counterclockwise) attempts.reverse();
+    ]
+    if (counterclockwise) attempts.reverse()
     for (const [state, kicks] of attempts) {
       for (const kick of kicks) {
         const candidate = position(
           this.position.row + kick.row,
           this.position.column + kick.column
-        );
+        )
         if (Tetromino.fits(this.rotations[state], candidate, gameBoard)) {
-          this.rotationState = state;
-          this.position = candidate;
-          return;
+          this.rotationState = state
+          this.position = candidate
+          return
         }
       }
     }
@@ -186,16 +183,16 @@ export class Tetromino {
 function expectedRotations(spawn, turns) {
   const rotations = [
     spawn.map((line) => Array.from(line).map((ch) => ch === 'X'))
-  ];
+  ]
   while (rotations.length < turns) {
-    const last = rotations[rotations.length - 1];
+    const last = rotations[rotations.length - 1]
     rotations.push(
       last.map((_, row) =>
         last.map((__, column) => last[last.length - 1 - column][row])
       )
-    );
+    )
   }
-  return rotations;
+  return rotations
 }
 
 // Keyed by the piece's fixed color.
@@ -208,25 +205,25 @@ const EXPECTED = new Map([
   ['#FF3B30', expectedRotations(['XX.', '.XX', '...'], 4)],
   ['#007AFF', expectedRotations(['X..', 'XXX', '...'], 4)],
   ['#FF9500', expectedRotations(['..X', 'XXX', '...'], 4)]
-]);
+])
 
 /**
  * @param {unknown} list
  * @returns {list is unknown[]} Whether it is an array with every index present.
  */
 function isDense(list) {
-  if (!Array.isArray(list)) return false;
+  if (!Array.isArray(list)) return false
   for (let index = 0; index < list.length; index++) {
-    if (!Object.hasOwn(list, index)) return false;
+    if (!Object.hasOwn(list, index)) return false
   }
-  return true;
+  return true
 }
 
 /**
  * @param {unknown} value
  * @returns {value is number} Whether it is a whole number.
  */
-const isInteger = (value) => Number.isInteger(value);
+const isInteger = (value) => Number.isInteger(value)
 
 /**
  * @param {unknown} actual
@@ -238,7 +235,7 @@ function sameRow(actual, expected) {
     isDense(actual) &&
     actual.length === expected.length &&
     expected.every((filled, column) => actual[column] === filled)
-  );
+  )
 }
 
 /**
@@ -251,7 +248,7 @@ function sameShape(actual, expected) {
     isDense(actual) &&
     actual.length === expected.length &&
     expected.every((row, index) => sameRow(actual[index], row))
-  );
+  )
 }
 
 /**
@@ -263,7 +260,7 @@ export function isColorKeyed(piece) {
     typeof piece === 'object' &&
     piece !== null &&
     typeof Reflect.get(piece, 'color') === 'string'
-  );
+  )
 }
 
 /**
@@ -273,16 +270,16 @@ export function isColorKeyed(piece) {
  * @returns {boolean}
  */
 export function isValidPiece(piece) {
-  if (!isColorKeyed(piece)) return false;
-  const expected = EXPECTED.get(piece.color);
-  if (!expected) return false;
+  if (!isColorKeyed(piece)) return false
+  const expected = EXPECTED.get(piece.color)
+  if (!expected) return false
   /** @type {unknown} */
-  const rotations = Reflect.get(piece, 'rotations');
+  const rotations = Reflect.get(piece, 'rotations')
   return (
     isDense(rotations) &&
     rotations.length === expected.length &&
     expected.every((shape, index) => sameShape(rotations[index], shape))
-  );
+  )
 }
 
 /**
@@ -290,7 +287,7 @@ export function isValidPiece(piece) {
  * @returns {boolean} Whether every entry is present and a valid piece.
  */
 export function isValidPieceList(pieces) {
-  return isDense(pieces) && pieces.every(isValidPiece);
+  return isDense(pieces) && pieces.every(isValidPiece)
 }
 
 /**
@@ -301,42 +298,42 @@ export function isValidPieceList(pieces) {
  * @returns {boolean}
  */
 export function isValidFallingPiece(piece, board) {
-  if (!isColorKeyed(piece)) return false;
-  const expected = EXPECTED.get(piece.color);
-  if (!expected) return false;
+  if (!isColorKeyed(piece)) return false
+  const expected = EXPECTED.get(piece.color)
+  if (!expected) return false
   /** @type {unknown} */
-  const rotationState = Reflect.get(piece, 'rotationState');
+  const rotationState = Reflect.get(piece, 'rotationState')
   /** @type {unknown} */
-  const position = Reflect.get(piece, 'position');
+  const position = Reflect.get(piece, 'position')
   /** @type {unknown} */
-  const rotations = Reflect.get(piece, 'rotations');
+  const rotations = Reflect.get(piece, 'rotations')
   /** @type {unknown} */
   const row =
     typeof position === 'object' && position !== null
       ? Reflect.get(position, 'row')
-      : undefined;
+      : undefined
   /** @type {unknown} */
   const column =
     typeof position === 'object' && position !== null
       ? Reflect.get(position, 'column')
-      : undefined;
-  if (!isInteger(row) || !isInteger(column)) return false;
+      : undefined
+  if (!isInteger(row) || !isInteger(column)) return false
   // A whole-number index in range only: expected has no entry for -1, 0.5 or 4.
   if (
     !isInteger(rotationState) ||
     rotationState < 0 ||
     rotationState >= expected.length
   )
-    return false;
-  const shape = expected[rotationState];
+    return false
+  const shape = expected[rotationState]
   if (!isDense(rotations) || !sameShape(rotations[rotationState], shape))
-    return false;
+    return false
   return shape.every((blocks, r) =>
     blocks.every(
       (filled, c) =>
         !filled || cellAt(board, row + r, column + c)?.isFilled === false
     )
-  );
+  )
 }
 
 // The board part of the engine's safety check: every row present and dense,
@@ -354,7 +351,7 @@ export function isValidBoard(board) {
   return (
     isDense(board) &&
     board.every((row) => isDense(row) && row.every(isValidCell))
-  );
+  )
 }
 
 /**
@@ -365,17 +362,17 @@ export function isValidBoard(board) {
  */
 function isValidCell(cell) {
   if (typeof cell !== 'object' || cell === null || Array.isArray(cell))
-    return false;
+    return false
   if (
     Reflect.ownKeys(cell).length !== 2 ||
     !Object.hasOwn(cell, 'isFilled') ||
     !Object.hasOwn(cell, 'color')
   )
-    return false;
+    return false
   /** @type {unknown} */
-  const isFilled = Reflect.get(cell, 'isFilled');
+  const isFilled = Reflect.get(cell, 'isFilled')
   /** @type {unknown} */
-  const color = Reflect.get(cell, 'color');
-  if (typeof isFilled !== 'boolean') return false;
-  return isFilled ? EXPECTED.has(color) : color === null;
+  const color = Reflect.get(cell, 'color')
+  if (typeof isFilled !== 'boolean') return false
+  return isFilled ? EXPECTED.has(color) : color === null
 }

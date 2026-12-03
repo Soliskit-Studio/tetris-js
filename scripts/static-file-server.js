@@ -1,6 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { pipeline } from 'node:stream/promises';
+import fs from 'node:fs'
+import path from 'node:path'
+import { pipeline } from 'node:stream/promises'
 
 // Static file serving on node:http with the semantics the test suites rely
 // on, mirroring what express.static provided: GET/HEAD only, index.html for
@@ -37,20 +37,20 @@ const TYPES = new Map([
   ['.woff2', 'font/woff2'],
   ['.ttf', 'font/ttf'],
   ['.wasm', 'application/wasm']
-]);
+])
 
 /**
  * @param {string} file file name or path
  * @returns {string} Content-Type value including charset for text types
  */
 export function contentTypeFor(file) {
-  const type = TYPES.get(path.extname(file).toLowerCase());
-  if (type === undefined) return 'application/octet-stream';
+  const type = TYPES.get(path.extname(file).toLowerCase())
+  if (type === undefined) return 'application/octet-stream'
   return type.startsWith('text/') ||
     type === 'application/json' ||
     type === 'application/manifest+json'
     ? type + '; charset=utf-8'
-    : type;
+    : type
 }
 
 /**
@@ -61,13 +61,13 @@ export function contentTypeFor(file) {
  * @returns {string | null}
  */
 export function requestPath(request) {
-  const target = request.url ?? '/';
+  const target = request.url ?? '/'
   try {
     return new URL(
       target.startsWith('/') ? 'http://localhost' + target : target
-    ).pathname;
+    ).pathname
   } catch {
-    return null;
+    return null
   }
 }
 
@@ -83,7 +83,7 @@ function entityTag(stats) {
     '-' +
     stats.mtime.getTime().toString(16) + // the rounded value etag/send used
     '"'
-  );
+  )
 }
 
 /**
@@ -93,7 +93,7 @@ function entityTag(stats) {
  * @returns {boolean} true when a 304 Not Modified answers the request
  */
 function isFresh(request, etag, stats) {
-  const noneMatch = request.headers['if-none-match'];
+  const noneMatch = request.headers['if-none-match']
   if (noneMatch !== undefined) {
     return noneMatch
       .split(',')
@@ -101,17 +101,17 @@ function isFresh(request, etag, stats) {
       .some(
         (candidate) =>
           candidate === '*' || candidate === etag || candidate === etag.slice(2) // strong form of the weak tag
-      );
+      )
   }
-  const modifiedSince = request.headers['if-modified-since'];
+  const modifiedSince = request.headers['if-modified-since']
   if (modifiedSince !== undefined) {
-    const since = Date.parse(modifiedSince);
+    const since = Date.parse(modifiedSince)
     // Compare at the precision Last-Modified was sent with, as fresh() did.
     return (
       !Number.isNaN(since) && Date.parse(stats.mtime.toUTCString()) <= since
-    );
+    )
   }
-  return false;
+  return false
 }
 
 /**
@@ -121,23 +121,23 @@ function isFresh(request, etag, stats) {
  * @returns {string | null} absolute path inside root, or null when invalid
  */
 function resolveInside(root, pathname) {
-  let decoded;
+  let decoded
   try {
-    decoded = decodeURIComponent(pathname);
+    decoded = decodeURIComponent(pathname)
   } catch {
-    return null;
+    return null
   }
-  if (decoded.includes('\0')) return null;
+  if (decoded.includes('\0')) return null
   // Like send: a path that climbs above the root is refused, not clamped.
-  if (path.posix.normalize('./' + decoded).split('/')[0] === '..') return null;
-  const relative = path.posix.normalize(decoded).replace(/^\/+/, '');
+  if (path.posix.normalize('./' + decoded).split('/')[0] === '..') return null
+  const relative = path.posix.normalize(decoded).replace(/^\/+/, '')
   // express.static ignores dotfiles by default; keep that.
   if (relative.split('/').some((segment) => segment.startsWith('.'))) {
-    return null;
+    return null
   }
-  const absolute = path.join(root, relative);
-  if (absolute !== root && !absolute.startsWith(root + path.sep)) return null;
-  return absolute;
+  const absolute = path.join(root, relative)
+  if (absolute !== root && !absolute.startsWith(root + path.sep)) return null
+  return absolute
 }
 
 /**
@@ -150,8 +150,8 @@ function sendText(response, status, body) {
   response.writeHead(status, {
     'Content-Type': 'text/plain; charset=UTF-8',
     'Content-Length': Buffer.byteLength(body)
-  });
-  response.end(body);
+  })
+  response.end(body)
 }
 
 /**
@@ -164,95 +164,91 @@ function sendText(response, status, body) {
  */
 export async function serveStatic(request, response, root, pathname) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    sendText(
-      response,
-      404,
-      'Cannot ' + String(request.method) + ' ' + pathname
-    );
-    return;
+    sendText(response, 404, 'Cannot ' + String(request.method) + ' ' + pathname)
+    return
   }
   // Resolved as serve-static did; "dist/" or "a/./b" broke the prefix check.
-  let absolute = resolveInside(path.resolve(root), pathname);
+  let absolute = resolveInside(path.resolve(root), pathname)
   if (absolute === null) {
-    sendText(response, 404, 'Cannot GET ' + pathname);
-    return;
+    sendText(response, 404, 'Cannot GET ' + pathname)
+    return
   }
   const stat = (/** @type {string} */ target) => {
     try {
-      return fs.statSync(target, { throwIfNoEntry: false });
+      return fs.statSync(target, { throwIfNoEntry: false })
     } catch {
-      return undefined; // ENOTDIR, EINVAL: treat as absent, like send does
+      return undefined // ENOTDIR, EINVAL: treat as absent, like send does
     }
-  };
-  let stats = stat(absolute);
+  }
+  let stats = stat(absolute)
   if (stats?.isDirectory()) {
     // Redirect on the path the client sent, mount prefix included, as
     // serve-static did; this also redirects a bare mount path ("/nested/app").
-    const sent = requestPath(request) ?? pathname;
+    const sent = requestPath(request) ?? pathname
     if (!sent.endsWith('/')) {
-      const queryIndex = request.url?.indexOf('?') ?? -1;
+      const queryIndex = request.url?.indexOf('?') ?? -1
       const query =
-        queryIndex === -1 ? '' : String(request.url).slice(queryIndex);
+        queryIndex === -1 ? '' : String(request.url).slice(queryIndex)
       // Collapse leading slashes so the Location is never "//host/...".
-      const location = (sent + '/').replace(/^\/+/, '/') + query;
-      response.writeHead(301, { Location: location });
-      response.end();
-      return;
+      const location = (sent + '/').replace(/^\/+/, '/') + query
+      response.writeHead(301, { Location: location })
+      response.end()
+      return
     }
-    absolute = path.join(absolute, 'index.html');
-    stats = stat(absolute);
+    absolute = path.join(absolute, 'index.html')
+    stats = stat(absolute)
   }
   if (!stats?.isFile()) {
-    sendText(response, 404, 'Cannot GET ' + pathname);
-    return;
+    sendText(response, 404, 'Cannot GET ' + pathname)
+    return
   }
-  const etag = entityTag(stats);
+  const etag = entityTag(stats)
   const headers = {
     'Content-Type': contentTypeFor(absolute),
     'Content-Length': stats.size,
     ETag: etag,
     'Last-Modified': stats.mtime.toUTCString(),
     'Cache-Control': 'public, max-age=0'
-  };
+  }
   if (isFresh(request, etag, stats)) {
     response.writeHead(304, {
       ETag: etag,
       'Last-Modified': stats.mtime.toUTCString(),
       'Cache-Control': 'public, max-age=0'
-    });
-    response.end();
-    return;
+    })
+    response.end()
+    return
   }
   if (request.method === 'HEAD' || stats.size === 0) {
-    response.writeHead(200, headers);
-    response.end();
-    return;
+    response.writeHead(200, headers)
+    response.end()
+    return
   }
   // Synchronous on purpose: pipeline() must attach in this tick.
-  let fd;
+  let fd
   try {
-    fd = fs.openSync(absolute, 'r');
+    fd = fs.openSync(absolute, 'r')
   } catch {
-    sendText(response, 404, 'Cannot GET ' + pathname);
-    return;
+    sendText(response, 404, 'Cannot GET ' + pathname)
+    return
   }
-  response.writeHead(200, headers);
+  response.writeHead(200, headers)
   const source = fs.createReadStream(absolute, {
     fd,
     start: 0,
     end: stats.size - 1
-  });
+  })
   try {
     // Send exactly the bytes Content-Length announced, and close the file
     // when the client goes away; send did both.
-    await pipeline(source, response);
+    await pipeline(source, response)
   } catch (error) {
-    source.destroy();
-    const code = /** @type {NodeJS.ErrnoException} */ (error).code;
+    source.destroy()
+    const code = /** @type {NodeJS.ErrnoException} */ (error).code
     if (
       code !== 'ERR_STREAM_PREMATURE_CLOSE' &&
       code !== 'ERR_STREAM_UNABLE_TO_PIPE'
     )
-      throw error;
+      throw error
   }
 }

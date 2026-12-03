@@ -5,131 +5,131 @@
 // that reads one must narrow it first.
 
 interface TestPadButton {
-  pressed: boolean;
+  pressed: boolean
 }
 interface TestPad {
-  connected: boolean;
-  buttons: TestPadButton[];
-  axes: number[];
-  id?: string;
-  index?: number;
+  connected: boolean
+  buttons: TestPadButton[]
+  axes: number[]
+  id?: string
+  index?: number
 }
 interface ReadProbeRead {
-  key: string;
-  phase: string;
-  elapsedMs: number;
-  callers: string[];
+  key: string
+  phase: string
+  elapsedMs: number
+  callers: string[]
 }
 interface LockWitness {
-  documentStart: number;
-  clientId: string | null;
-  granted: boolean;
-  settled: boolean;
-  touches: number;
-  violations: number;
-  shows: boolean[];
+  documentStart: number
+  clientId: string | null
+  granted: boolean
+  settled: boolean
+  touches: number
+  violations: number
+  shows: boolean[]
 }
 interface WakeLockWitness extends EventTarget {
-  type: string;
-  released: boolean;
-  release(): Promise<void>;
+  type: string
+  released: boolean
+  release(): Promise<void>
 }
 
 interface Window {
-  pauseEvents?: PauseEvent[];
-  pauseEventOverflow?: number;
-  pauseStates?: PauseState[];
+  pauseEvents?: PauseEvent[]
+  pauseEventOverflow?: number
+  pauseStates?: PauseState[]
   // app.spec.js
-  drawCalls?: number;
-  frameRequests?: number;
-  resolutionQueries?: MediaQueryList[];
-  loadScripts?: () => Promise<Event>;
+  drawCalls?: number
+  frameRequests?: number
+  resolutionQueries?: MediaQueryList[]
+  loadScripts?: () => Promise<Event>
   // drawing-controls.spec.js and safety.spec.js
-  drawingFails?: boolean;
-  failedDraws?: number;
-  successfulFills?: number;
-  failNextDraw?: boolean;
-  drawFrameRequests?: number;
-  refuseFrames?: number;
-  retryRequests?: number;
-  refuseRetryTimer?: boolean;
-  refuseDrawReport?: boolean;
+  drawingFails?: boolean
+  failedDraws?: number
+  successfulFills?: number
+  failNextDraw?: boolean
+  drawFrameRequests?: number
+  refuseFrames?: number
+  retryRequests?: number
+  refuseRetryTimer?: boolean
+  refuseDrawReport?: boolean
   // engine-fault-notice.spec.js
-  announcementChanges?: number;
+  announcementChanges?: number
   // startup-storage.spec.js
-  releaseStartupDrawing?: () => void;
+  releaseStartupDrawing?: () => void
   // f28-touch-lift.spec.js
-  __downId?: number;
+  __downId?: number
   // touch.spec.js and drag-resize.spec.js
   boundaryEvents?: {
-    type: string;
-    x: number;
-    y: number;
-    pointerId: number;
-  }[];
-  listenedFor?: string[];
-  zoomTo?: (value: number) => void;
-  testDensityChange?: () => void;
+    type: string
+    x: number
+    y: number
+    pointerId: number
+  }[]
+  listenedFor?: string[]
+  zoomTo?: (value: number) => void
+  testDensityChange?: () => void
   // game.spec.js
-  holdKeys?: [string, boolean][];
-  gameKeyReads?: number;
-  seenStorageKeys?: (string | null)[];
+  holdKeys?: [string, boolean][]
+  gameKeyReads?: number
+  seenStorageKeys?: (string | null)[]
   readProbe?: {
-    phase: string;
-    started: number;
-    reads: ReadProbeRead[];
-    overflow: number;
-    ownReads: number;
-  };
+    phase: string
+    started: number
+    reads: ReadProbeRead[]
+    overflow: number
+    ownReads: number
+  }
   probeTallies?: {
-    events: number;
-    tetrisPrefixKey: number;
-    otherKey: number;
-    nullKey: number;
-  };
-  testPad?: TestPad;
-  testPads?: TestPad[];
+    events: number
+    tetrisPrefixKey: number
+    otherKey: number
+    nullKey: number
+  }
+  testPad?: TestPad
+  testPads?: TestPad[]
   // tab-lock.spec.js
-  lockWitness?: LockWitness;
-  lockRequests?: number;
-  gameStorageTouches?: number;
-  deliverLock?: () => void;
-  requestCalls?: number;
-  returnedHold?: unknown;
-  rejectOldRequest?: (reason?: unknown) => void;
-  startupFaultReached?: boolean;
-  preflightReached?: boolean;
-  preflightLockRequests?: number;
-  preflightReportAttempts?: number;
-  preflightStorageTouches?: number;
+  lockWitness?: LockWitness
+  lockRequests?: number
+  gameStorageTouches?: number
+  deliverLock?: () => void
+  requestCalls?: number
+  returnedHold?: unknown
+  rejectOldRequest?: (reason?: unknown) => void
+  startupFaultReached?: boolean
+  preflightReached?: boolean
+  preflightLockRequests?: number
+  preflightReportAttempts?: number
+  preflightStorageTouches?: number
   // helpers.js (wake lock stub)
-  wakeLocks?: WakeLockWitness[];
-  wakeLockRequests?: number;
-  grantWakeLocks?: () => void;
-  revokeWakeLocks?: () => void;
+  wakeLocks?: WakeLockWitness[]
+  wakeLockRequests?: number
+  grantWakeLocks?: () => void
+  revokeWakeLocks?: () => void
   // serialization-failure.spec.js
-  withdrawalAttempts?: number;
-  serializerAttempts?: number;
-  serializerError?: Error;
-  restoreSerializationProviders?: () => void;
+  withdrawalAttempts?: number
+  serializerAttempts?: number
+  serializerError?: Error
+  restoreSerializationProviders?: () => void
   // engine-fault-notice, save-publication and serialization-failure specs add
   // this to the served script text.
-  testGame?: import('../public/game/gameManager.js').GameManager;
+  testGame?: import('../public/game/gameManager.js').GameManager
 }
 
 // pause-touch.spec.js: recordNative() creates these on globalThis in the page
 // before the native touch sequence; nativeTwoTouch and nativeControls read
 // them back. They do not exist before recordNative runs.
 interface PauseEvent {
-  type: string;
-  constructor: 'PointerEvent' | 'MouseEvent' | 'other';
-  pointerType: string;
-  pointerId: number | null;
-  isPrimary: boolean | null;
-  target: string;
-  stateAtCapture: string | null;
+  type: string
+  constructor: 'PointerEvent' | 'MouseEvent' | 'other'
+  pointerType: string
+  pointerId: number | null
+  isPrimary: boolean | null
+  target: string
+  stateAtCapture: string | null
 }
 interface PauseState {
-  dispatch: string;
-  label: string | null;
+  dispatch: string
+  label: string | null
 }

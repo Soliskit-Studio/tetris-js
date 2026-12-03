@@ -1,5 +1,5 @@
 // How many upcoming pieces are known and shown.
-export const UPCOMING_COUNT = 3;
+export const UPCOMING_COUNT = 3
 
 export const GameState = Object.freeze(
   /** @type {const} */ ({
@@ -7,7 +7,7 @@ export const GameState = Object.freeze(
     paused: 'paused',
     gameOver: 'gameOver'
   })
-);
+)
 
 /** @typedef {typeof GameState[keyof typeof GameState]} GameStateValue */
 
@@ -24,7 +24,7 @@ export const PlayerAction = Object.freeze(
     rotateCounterclockwise: 'rotateCounterclockwise',
     drop: 'drop'
   })
-);
+)
 
 /** @typedef {typeof PlayerAction[keyof typeof PlayerAction]} PlayerActionValue */
 
@@ -33,7 +33,7 @@ export const PlayerAction = Object.freeze(
 
 /** @returns {Cell} */
 function emptyCell() {
-  return { isFilled: false, color: null };
+  return { isFilled: false, color: null }
 }
 
 /**
@@ -44,7 +44,7 @@ function emptyCell() {
 export function createBoard(rows, columns) {
   return Array.from({ length: rows }, () =>
     Array.from({ length: columns }, emptyCell)
-  );
+  )
 }
 
 // Returns undefined for an out-of-bounds cell. Arrays already return
@@ -56,5 +56,5 @@ export function createBoard(rows, columns) {
  * @returns {Cell | undefined}
  */
 export function cellAt(board, row, column) {
-  return board[row]?.[column];
+  return board[row]?.[column]
 }

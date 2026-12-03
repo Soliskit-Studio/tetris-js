@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+import assert from 'node:assert/strict'
 
 /** @typedef {{ [key: string]: unknown }} JsonObject */
 
@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
  * @returns {T}
  */
 export function present(value) {
-  assert.ok(value !== null && value !== undefined, 'value must be present');
-  return value;
+  assert.ok(value !== null && value !== undefined, 'value must be present')
+  return value
 }
 
 /**
@@ -18,7 +18,7 @@ export function present(value) {
  * @returns {value is JsonObject}
  */
 function isObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /**
@@ -26,7 +26,7 @@ function isObject(value) {
  * @returns {value is unknown[]}
  */
 function isArray(value) {
-  return Array.isArray(value);
+  return Array.isArray(value)
 }
 
 /**
@@ -34,8 +34,8 @@ function isArray(value) {
  * @returns {JsonObject}
  */
 export function jsonObject(value) {
-  if (!isObject(value)) assert.fail('value must be a JSON object');
-  return value;
+  if (!isObject(value)) assert.fail('value must be a JSON object')
+  return value
 }
 
 /**
@@ -43,8 +43,8 @@ export function jsonObject(value) {
  * @returns {unknown[]}
  */
 export function jsonArray(value) {
-  if (!isArray(value)) assert.fail('value must be a JSON array');
-  return value;
+  if (!isArray(value)) assert.fail('value must be a JSON array')
+  return value
 }
 
 /**
@@ -52,8 +52,8 @@ export function jsonArray(value) {
  * @returns {string}
  */
 export function jsonString(value) {
-  if (typeof value !== 'string') assert.fail('value must be a string');
-  return value;
+  if (typeof value !== 'string') assert.fail('value must be a string')
+  return value
 }
 
 /**
@@ -61,8 +61,8 @@ export function jsonString(value) {
  * @returns {number}
  */
 export function jsonNumber(value) {
-  if (typeof value !== 'number') assert.fail('value must be a number');
-  return value;
+  if (typeof value !== 'number') assert.fail('value must be a number')
+  return value
 }
 
 /**
@@ -72,8 +72,8 @@ export function jsonNumber(value) {
  */
 export function parseJsonObject(text) {
   /** @type {unknown} */
-  const value = JSON.parse(text);
-  return jsonObject(value);
+  const value = JSON.parse(text)
+  return jsonObject(value)
 }
 
 /**
@@ -87,24 +87,23 @@ export function parseJsonObject(text) {
  */
 export function stringifyLike(original, value, replacer, space) {
   const indent =
-    typeof space === 'string' || typeof space === 'number' ? space : undefined;
+    typeof space === 'string' || typeof space === 'number' ? space : undefined
   if (typeof replacer === 'function') {
     /** @type {(this: unknown, key: string, item: unknown) => unknown} */
     const forward = function (key, item) {
-      return Reflect.apply(replacer, this, [key, item]);
-    };
-    return original(value, forward, indent);
+      return Reflect.apply(replacer, this, [key, item])
+    }
+    return original(value, forward, indent)
   }
   if (isArray(replacer)) {
     // JSON.stringify ignores property-list entries that are not strings or numbers.
     /** @type {Array<string | number>} */
-    const names = [];
+    const names = []
     for (const name of replacer)
-      if (typeof name === 'string' || typeof name === 'number')
-        names.push(name);
-    return original(value, names, indent);
+      if (typeof name === 'string' || typeof name === 'number') names.push(name)
+    return original(value, names, indent)
   }
-  return original(value, null, indent);
+  return original(value, null, indent)
 }
 
 /**
@@ -117,5 +116,5 @@ export function remove(target, key) {
   assert.ok(
     Reflect.deleteProperty(target, key),
     `could not delete ${String(key)}`
-  );
+  )
 }

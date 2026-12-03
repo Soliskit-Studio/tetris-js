@@ -2,11 +2,11 @@
 // test records which parts of the page's own scripts ran, for
 // scripts/browser-coverage.js to merge into a coverage report.
 
-import { test as base, expect } from '@playwright/test';
-import fs from 'node:fs';
-import path from 'node:path';
+import { test as base, expect } from '@playwright/test'
+import fs from 'node:fs'
+import path from 'node:path'
 
-export const COVERAGE_DIR = path.resolve('coverage/browser');
+export const COVERAGE_DIR = path.resolve('coverage/browser')
 
 /**
  * @typedef {import('@playwright/test').PlaywrightTestArgs &
@@ -31,27 +31,27 @@ export const test = base.extend({
           ['ready', 'blocked', 'error'].includes(
             document.documentElement.dataset.tabAdmission ?? ''
           )
-        );
+        )
         const state = await page.evaluate(
           () => document.documentElement.dataset.tabAdmission
-        );
+        )
         if (state !== 'ready')
-          throw new Error(`Game bootstrap did not complete: ${String(state)}`);
+          throw new Error(`Game bootstrap did not complete: ${String(state)}`)
       }
-    };
+    }
     for (const name of ['goto', 'reload', 'goBack', 'goForward']) {
       /** @type {unknown} */
-      const original = Reflect.get(page, name);
+      const original = Reflect.get(page, name)
       if (typeof original !== 'function')
-        throw new Error(`page.${name} is not a function`);
+        throw new Error(`page.${name} is not a function`)
       Reflect.set(page, name, async (/** @type {unknown[]} */ ...args) => {
         /** @type {unknown} */
-        const result = await Reflect.apply(original, page, args);
-        await ready();
-        return result;
-      });
+        const result = await Reflect.apply(original, page, args)
+        await ready()
+        return result
+      })
     }
-    await use(page);
+    await use(page)
   },
   recordCoverage: [
     /**
@@ -63,47 +63,47 @@ export const test = base.extend({
      */
     async ({ page, browserName }, use, testInfo) => {
       if (browserName !== 'chromium') {
-        await use();
-        return;
+        await use()
+        return
       }
-      await page.coverage.startJSCoverage({ resetOnNavigation: false });
+      await page.coverage.startJSCoverage({ resetOnNavigation: false })
       /** @type {Promise<void> | undefined} */
-      let captured;
+      let captured
       const capture = () => {
         captured ??= (async () => {
           const entries = (await page.coverage.stopJSCoverage()).filter(
             (entry) => /\/script\.js$/.test(new URL(entry.url).pathname)
-          );
-          fs.mkdirSync(COVERAGE_DIR, { recursive: true });
+          )
+          fs.mkdirSync(COVERAGE_DIR, { recursive: true })
           fs.writeFileSync(
             path.join(
               COVERAGE_DIR,
               `${testInfo.testId}-${String(testInfo.repeatEachIndex)}.json`
             ),
             JSON.stringify(entries)
-          );
-        })();
-        return captured;
-      };
+          )
+        })()
+        return captured
+      }
       // Real owner-close tests must retain their evidence before the target
       // disappears. The same promise is awaited at teardown, never recaptured.
       /** @type {unknown} */
-      const close = Reflect.get(page, 'close');
+      const close = Reflect.get(page, 'close')
       if (typeof close !== 'function')
-        throw new Error('page.close is not a function');
+        throw new Error('page.close is not a function')
       page.close = async (/** @type {unknown[]} */ ...args) => {
-        await capture();
-        await Reflect.apply(close, page, args);
-      };
+        await capture()
+        await Reflect.apply(close, page, args)
+      }
       try {
-        await use();
+        await use()
       } finally {
-        await capture();
-        Reflect.set(page, 'close', close);
+        await capture()
+        Reflect.set(page, 'close', close)
       }
     },
     { auto: true }
   ]
-});
+})
 
-export { expect };
+export { expect }

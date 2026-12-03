@@ -1,26 +1,26 @@
-import { defineConfig } from 'eslint/config';
-import js from '@eslint/js';
-import globals from 'globals';
-import tseslint from 'typescript-eslint';
-import { createRequire } from 'node:module';
-import prettierRecommended from 'eslint-plugin-prettier/recommended';
+import { defineConfig } from 'eslint/config'
+import js from '@eslint/js'
+import globals from 'globals'
+import tseslint from 'typescript-eslint'
+import { createRequire } from 'node:module'
+import prettierRecommended from 'eslint-plugin-prettier/recommended'
 
 // eslint-plugin-promise ships no type declarations, so it is loaded as an
 // unknown value and checked at runtime instead of being declared or cast.
 /** @type {unknown} */
-const promisePlugin = createRequire(import.meta.url)('eslint-plugin-promise');
+const promisePlugin = createRequire(import.meta.url)('eslint-plugin-promise')
 /** @type {unknown} */
 const promiseConfigs =
   typeof promisePlugin === 'object' && promisePlugin !== null
     ? Reflect.get(promisePlugin, 'configs')
-    : undefined;
+    : undefined
 /** @type {unknown} */
 const promiseRecommended =
   typeof promiseConfigs === 'object' && promiseConfigs !== null
     ? Reflect.get(promiseConfigs, 'flat/recommended')
-    : undefined;
+    : undefined
 if (typeof promiseRecommended !== 'object' || promiseRecommended === null)
-  throw new Error('eslint-plugin-promise flat/recommended config is missing');
+  throw new Error('eslint-plugin-promise flat/recommended config is missing')
 
 const TYPED_TEST_FILES = [
   'test/**/*.js',
@@ -28,7 +28,7 @@ const TYPED_TEST_FILES = [
   'scripts/**/*.{js,cjs}',
   'playwright.config.js',
   'eslint.config.mjs'
-];
+]
 
 export default defineConfig(
   { ignores: ['node_modules/', 'reports/', '.release-evidence/'] },
@@ -135,4 +135,4 @@ export default defineConfig(
     files: ['**/*.cjs'],
     rules: { '@typescript-eslint/no-require-imports': 'off' }
   }
-);
+)

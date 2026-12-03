@@ -1,8 +1,8 @@
 // 7-bag randomizer. Each factory has its own bag and accepts a random source
 // for testing.
 
-import { position } from './position.js';
-import { Tetromino } from './tetromino.js';
+import { position } from './position.js'
+import { Tetromino } from './tetromino.js'
 
 /** @typedef {import('./position.js').Position} Position */
 /** @typedef {import('./tetromino.js').Shape} Shape */
@@ -15,13 +15,13 @@ export const PieceColors = Object.freeze({
   red: '#FF3B30',
   blue: '#007AFF',
   orange: '#FF9500'
-});
+})
 
 /**
  * @param {number[][][]} rows [row, column] offsets for each rotation state
  * @returns {Position[][]}
  */
-const kicks = (rows) => rows.map((row) => row.map(([r, c]) => position(r, c)));
+const kicks = (rows) => rows.map((row) => row.map(([r, c]) => position(r, c)))
 
 const jlstzWallKicks = kicks([
   [
@@ -52,7 +52,7 @@ const jlstzWallKicks = kicks([
     [-2, 0],
     [-2, -1]
   ]
-]);
+])
 
 const iWallKicks = kicks([
   [
@@ -83,9 +83,9 @@ const iWallKicks = kicks([
     [2, 1],
     [-1, -2]
   ]
-]);
+])
 
-const oWallKicks = kicks([[[0, 0]]]);
+const oWallKicks = kicks([[[0, 0]]])
 
 /**
  * @param {string[]} spawn The spawn shape, X for a block.
@@ -97,16 +97,16 @@ function piece(spawn, color, wallKickData) {
   /** @type {Shape[]} */
   const rotations = [
     spawn.map((line) => Array.from(line).map((ch) => ch === 'X'))
-  ];
+  ]
   while (rotations.length < wallKickData.length) {
-    const last = rotations[rotations.length - 1];
+    const last = rotations[rotations.length - 1]
     rotations.push(
       last.map((_, row) =>
         last.map((__, column) => last[last.length - 1 - column][row])
       )
-    );
+    )
   }
-  return new Tetromino({ rotations, color, wallKickData });
+  return new Tetromino({ rotations, color, wallKickData })
 }
 
 /** @returns {Tetromino[]} */
@@ -119,7 +119,7 @@ export function allPieces() {
     piece(['XX.', '.XX', '...'], PieceColors.red, jlstzWallKicks),
     piece(['X..', 'XXX', '...'], PieceColors.blue, jlstzWallKicks),
     piece(['..X', 'XXX', '...'], PieceColors.orange, jlstzWallKicks)
-  ];
+  ]
 }
 
 // Fisher Yates shuffle, in place.
@@ -134,33 +134,33 @@ function shuffle(items, random) {
   // range writes past the array's end (or never shuffles) instead of
   // performing an invisible swap of the first item with itself.
   for (let i = 1; i < items.length; i++) {
-    const j = Math.floor(random() * (i + 1));
-    [items[i], items[j]] = [items[j], items[i]];
+    const j = Math.floor(random() * (i + 1))
+    ;[items[i], items[j]] = [items[j], items[i]]
   }
-  return items;
+  return items
 }
 
 export class TetrominoFactory {
   /** @param {() => number} [random] Returns numbers in [0, 1). */
   constructor(random = Math.random) {
-    this.random = random;
+    this.random = random
     /** @type {Tetromino[]} */
-    this.bag = [];
+    this.bag = []
   }
 
   /** @returns {Tetromino} */
   generate() {
     if (this.bag.length === 0) {
-      this.bag = shuffle(allPieces(), this.random);
+      this.bag = shuffle(allPieces(), this.random)
     }
     // Never undefined: the bag was just refilled if it was empty.
-    const [piece] = this.bag.splice(0, 1);
-    return piece;
+    const [piece] = this.bag.splice(0, 1)
+    return piece
   }
 
   // Starts a full bag, or carries on with the pieces left in a saved one.
   /** @param {Tetromino[]} [pieces] */
   resetBag(pieces = []) {
-    this.bag = pieces;
+    this.bag = pieces
   }
 }

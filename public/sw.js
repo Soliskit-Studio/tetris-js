@@ -11,14 +11,14 @@
 
 // Every version's cache is named with this, then a number that grows with
 // each download, so the newest version has the highest.
-const VERSION_PREFIX = 'tetris-version-';
+const VERSION_PREFIX = 'tetris-version-'
 // Which version each page opened with. Kept in a cache rather than in the
 // worker's memory, so a newer worker that takes over still knows.
-const PINS = 'tetris-pins';
+const PINS = 'tetris-pins'
 // How long a page keeps the version it opened with, once the page is gone.
 // Pages ask for all their files as they start, so this only needs to
 // outlast loading.
-const PIN_MS = 10 * 60 * 1000;
+const PIN_MS = 10 * 60 * 1000
 const APP_SHELL = [
   './',
   'index.html',
@@ -36,7 +36,7 @@ const APP_SHELL = [
   'game/session.js',
   'game/tetromino.js',
   'game/tetrominoFactory.js'
-];
+]
 
 /**
  * The events this file listens for, with the payloads it reads.
@@ -60,9 +60,9 @@ const APP_SHELL = [
  */
 function hasWorkerScope(scope) {
   if (typeof scope !== 'object' || scope === null || !('clients' in scope)) {
-    return false;
+    return false
   }
-  const { clients } = scope;
+  const { clients } = scope
   return (
     typeof clients === 'object' &&
     clients !== null &&
@@ -74,25 +74,25 @@ function hasWorkerScope(scope) {
     typeof scope.skipWaiting === 'function' &&
     'addEventListener' in scope &&
     typeof scope.addEventListener === 'function'
-  );
+  )
 }
 
 /** @type {unknown} */
-const candidate = self;
+const candidate = self
 if (!hasWorkerScope(candidate)) {
-  throw new Error('sw.js must run as a service worker');
+  throw new Error('sw.js must run as a service worker')
 }
-const worker = candidate;
+const worker = candidate
 
 /** @param {string} name */
-const versionNumber = (name) => parseInt(name.slice(VERSION_PREFIX.length), 10);
+const versionNumber = (name) => parseInt(name.slice(VERSION_PREFIX.length), 10)
 
 /** @returns {Promise<string[]>} Every version cache, oldest first. */
 async function versionNames() {
   const names = (await caches.keys()).filter((name) =>
     name.startsWith(VERSION_PREFIX)
-  );
-  return names.sort((a, b) => versionNumber(a) - versionNumber(b));
+  )
+  return names.sort((a, b) => versionNumber(a) - versionNumber(b))
 }
 
 // A download stores every file in one step, so a version cache with anything
@@ -100,21 +100,20 @@ async function versionNames() {
 /** @returns {Promise<string[]>} Every complete version, newest first. */
 async function completeVersions() {
   /** @type {string[]} */
-  const complete = [];
+  const complete = []
   for (const name of (await versionNames()).reverse()) {
-    if ((await (await caches.open(name)).keys()).length > 0)
-      complete.push(name);
+    if ((await (await caches.open(name)).keys()).length > 0) complete.push(name)
   }
-  return complete;
+  return complete
 }
 
 /** @returns {Promise<string | null>} */
 async function newestVersion() {
-  return (await completeVersions())[0] ?? null;
+  return (await completeVersions())[0] ?? null
 }
 
 /** @param {string} clientId */
-const pinKey = (clientId) => `pins/${encodeURIComponent(clientId)}`;
+const pinKey = (clientId) => `pins/${encodeURIComponent(clientId)}`
 
 /**
  * @param {string} clientId
@@ -123,7 +122,7 @@ const pinKey = (clientId) => `pins/${encodeURIComponent(clientId)}`;
 async function pin(clientId, version) {
   await (
     await caches.open(PINS)
-  ).put(pinKey(clientId), Response.json({ version, at: Date.now() }));
+  ).put(pinKey(clientId), Response.json({ version, at: Date.now() }))
 }
 
 /**
@@ -131,7 +130,7 @@ async function pin(clientId, version) {
  * @returns {string} The page whose record this is.
  */
 const pinClient = (key) =>
-  decodeURIComponent(new URL(key.url).pathname.split('/').pop() ?? '');
+  decodeURIComponent(new URL(key.url).pathname.split('/').pop() ?? '')
 
 // Pin notes are stored data: an unreadable one counts as none in cleanup
 // (SAF-2), so reading never throws and one bad note cannot interrupt version
@@ -144,23 +143,23 @@ const pinClient = (key) =>
 async function readPin(response) {
   try {
     /** @type {unknown} */
-    const note = await response?.json();
+    const note = await response?.json()
     if (
       typeof note !== 'object' ||
       note === null ||
       !('version' in note) ||
       typeof note.version !== 'string'
     )
-      return null;
+      return null
     return {
       version: note.version,
       at:
         'at' in note && typeof note.at === 'number' && Number.isFinite(note.at)
           ? note.at
           : null
-    };
+    }
   } catch {
-    return null;
+    return null
   }
 }
 
@@ -175,20 +174,20 @@ async function readPin(response) {
 async function versionFor(clientId) {
   const pinned = clientId
     ? await caches.match(pinKey(clientId), { cacheName: PINS })
-    : undefined;
-  if (!pinned) return newestVersion();
+    : undefined
+  if (!pinned) return newestVersion()
   /** @type {unknown} */
-  const note = await pinned.json();
+  const note = await pinned.json()
   if (
     typeof note !== 'object' ||
     note === null ||
     !('version' in note) ||
     typeof note.version !== 'string'
   )
-    throw new TypeError('malformed pin: no string version');
+    throw new TypeError('malformed pin: no string version')
   return note.version && (await caches.has(note.version))
     ? note.version
-    : newestVersion();
+    : newestVersion()
 }
 
 /**
@@ -198,28 +197,28 @@ async function versionFor(clientId) {
 async function answer(request, version) {
   const cached = version
     ? await caches.match(request, { cacheName: version, ignoreSearch: true })
-    : undefined;
+    : undefined
   // Not cached: ask the network, or a plain network error if offline.
-  return cached ?? fetch(request).catch(() => Response.error());
+  return cached ?? fetch(request).catch(() => Response.error())
 }
 
 /** @param {FetchEvent} event */
 async function openPage(event) {
-  const version = await newestVersion();
+  const version = await newestVersion()
   if (version && event.resultingClientId)
-    await pin(event.resultingClientId, version);
-  return answer(event.request, version);
+    await pin(event.resultingClientId, version)
+  return answer(event.request, version)
 }
 
 // Deletes the versions older than the newest complete one, except any a page
 // opened with. The one before the newest is kept too: a page opening just as
 // a download finished may have picked it and not yet noted that it did.
 async function removeOldVersions() {
-  const complete = await completeVersions();
-  const newest = complete[0];
-  if (!newest) return;
-  const kept = new Set(complete.slice(0, 2));
-  const pins = await caches.open(PINS);
+  const complete = await completeVersions()
+  const newest = complete[0]
+  if (!newest) return
+  const kept = new Set(complete.slice(0, 2))
+  const pins = await caches.open(PINS)
   // A page that is still open keeps its version for as long as it lives:
   // wall-clock expiry alone cannot be trusted, because a clock that jumps
   // forward would make a loading page's record look old and get its version
@@ -230,33 +229,33 @@ async function removeOldVersions() {
     (await worker.clients.matchAll({ includeUncontrolled: true })).map(
       (client) => client.id
     )
-  );
-  let unreadableLive = false;
+  )
+  let unreadableLive = false
   for (const key of await pins.keys()) {
-    const pinned = await pins.match(key);
-    if (!pinned) continue;
-    const note = await readPin(pinned);
+    const pinned = await pins.match(key)
+    if (!pinned) continue
+    const note = await readPin(pinned)
     // A record that cannot be read names no version. One whose page is gone
     // is dropped; an open page's is left for it to rewrite on its next save,
     // and no old version is deleted while its page's record cannot be read.
     if (!note) {
-      if (live.has(pinClient(key))) unreadableLive = true;
-      else await pins.delete(key);
-      continue;
+      if (live.has(pinClient(key))) unreadableLive = true
+      else await pins.delete(key)
+      continue
     }
-    if (live.has(pinClient(key))) kept.add(note.version);
+    if (live.has(pinClient(key))) kept.add(note.version)
     else if (note.at === null || Date.now() - note.at <= PIN_MS)
-      kept.add(note.version);
-    else await pins.delete(key);
+      kept.add(note.version)
+    else await pins.delete(key)
   }
-  if (unreadableLive) return;
+  if (unreadableLive) return
   for (const name of await versionNames()) {
     if (
       versionNumber(name) < versionNumber(newest) &&
       !kept.has(name) &&
       !(await isPinned(pins, name))
     ) {
-      await caches.delete(name);
+      await caches.delete(name)
     }
   }
 }
@@ -272,10 +271,10 @@ async function removeOldVersions() {
  */
 async function isPinned(pins, version) {
   for (const key of await pins.keys()) {
-    const pinned = await pins.match(key);
-    if (pinned && (await readPin(pinned))?.version === version) return true;
+    const pinned = await pins.match(key)
+    if (pinned && (await readPin(pinned))?.version === version) return true
   }
-  return false;
+  return false
 }
 
 // Downloads every file of the game into a new version cache, in one step. If
@@ -283,45 +282,45 @@ async function isPinned(pins, version) {
 // 'no-cache' checks each file with the server instead of reusing the
 // browser's own copy, which may be minutes old.
 async function download() {
-  const names = await versionNames();
+  const names = await versionNames()
   const number =
-    names.length > 0 ? versionNumber(names[names.length - 1]) + 1 : 1;
+    names.length > 0 ? versionNumber(names[names.length - 1]) + 1 : 1
   // The random part keeps downloads that start at the same time apart.
-  const name = `${VERSION_PREFIX}${String(number)}-${Math.random().toString(36).slice(2)}`;
+  const name = `${VERSION_PREFIX}${String(number)}-${Math.random().toString(36).slice(2)}`
   try {
     await (
       await caches.open(name)
-    ).addAll(APP_SHELL.map((file) => new Request(file, { cache: 'no-cache' })));
+    ).addAll(APP_SHELL.map((file) => new Request(file, { cache: 'no-cache' })))
   } catch (error) {
-    await caches.delete(name);
-    throw error;
+    await caches.delete(name)
+    throw error
   }
   // Only tidying: the new version is stored whether or not this works.
-  await removeOldVersions().catch(() => {});
+  await removeOldVersions().catch(() => {})
 }
 
 worker.addEventListener('install', (event) => {
-  event.waitUntil(download());
-  void worker.skipWaiting();
-});
+  event.waitUntil(download())
+  void worker.skipWaiting()
+})
 
 worker.addEventListener('activate', (event) => {
-  event.waitUntil(worker.clients.claim());
-});
+  event.waitUntil(worker.clients.claim())
+})
 
 worker.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  if (event.request.method !== 'GET') return
   if (event.request.mode !== 'navigate') {
     event.respondWith(
       versionFor(event.clientId).then((version) =>
         answer(event.request, version)
       )
-    );
-    return;
+    )
+    return
   }
-  const opened = openPage(event);
-  event.respondWith(opened);
+  const opened = openPage(event)
+  event.respondWith(opened)
   // Opening the game downloads the newest version for the next launch, once
   // this page has its own. A failed download (offline) changes nothing.
-  event.waitUntil(opened.then(() => download()).catch(() => {}));
-});
+  event.waitUntil(opened.then(() => download()).catch(() => {}))
+})

@@ -11,18 +11,18 @@
 import {
   parseSavedRecord,
   serializeSavedRecord
-} from '../../public/game/session.js';
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+} from '../../public/game/session.js'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
 
 import {
   GameManager,
   createMemoryStorage
-} from '../../public/game/gameManager.js';
+} from '../../public/game/gameManager.js'
 /** @typedef {import('../../public/game/gameState.js').Cell} Cell */
-import { PlayerAction, GameState } from '../../public/game/gameState.js';
-import { createFakeScheduler, newGame } from '../helpers.js';
-import { parseJsonObject, present, remove } from '../json.js';
+import { PlayerAction, GameState } from '../../public/game/gameState.js'
+import { createFakeScheduler, newGame } from '../helpers.js'
+import { parseJsonObject, present, remove } from '../json.js'
 
 // F21 is a Confirmed Defect at injected scope (D74): the safety check accepts
 // a directly written board that is missing a row or cell. The todo mark keeps
@@ -35,74 +35,74 @@ void test('F21: the invariant check flags a board with a missing row or cell [D7
     [
       'delete a whole row',
       (g) => {
-        remove(g.gameBoard, 5);
+        remove(g.gameBoard, 5)
       }
     ],
     [
       'row replaced by a sparse 10-slot array',
       (g) => {
         /** @type {Cell[]} */
-        const sparse = [];
-        sparse.length = 10;
-        g.gameBoard[3] = sparse;
+        const sparse = []
+        sparse.length = 10
+        g.gameBoard[3] = sparse
       }
     ],
     [
       'one cell hole in a row',
       (g) => {
-        remove(present(g.gameBoard[7]), 3);
+        remove(present(g.gameBoard[7]), 3)
       }
     ]
-  ];
+  ]
   for (const [label, mutate] of mutations) {
-    const { game } = newGame();
-    mutate(game);
-    assert.notEqual(game.findInvariantViolation(), null, label);
+    const { game } = newGame()
+    mutate(game)
+    assert.notEqual(game.findInvariantViolation(), null, label)
   }
-});
+})
 
 // F22 closed as Not Reproduced (D74, D75): the requested gravity delay matched
 // the formula within the kept S10 tolerance (a billionth of a millisecond) at
 // levels 1 to 2,000.
 void test('F22: the requested gravity delay matches the formula at levels 1 to 2000 [D74, D75]', () => {
-  const { game } = newGame();
+  const { game } = newGame()
   for (let level = 1; level <= 2000; level++) {
-    game.score = (level - 1) * 1000;
-    const got = game.standardDropInterval * 1000;
-    const want = Math.max(250, 700 - 20 * (level - 1));
+    game.score = (level - 1) * 1000
+    const got = game.standardDropInterval * 1000
+    const want = Math.max(250, 700 - 20 * (level - 1))
     assert.ok(
       Math.abs(got - want) <= 1e-9,
       `level ${String(level)}: got ${String(got)}, want ${String(want)}`
-    );
+    )
   }
-});
+})
 
 // P7 closed as Rejected (D74, D75): the kept setting S11 judges a hand-edited
 // save only as valid or invalid. The recorded outcome stands as the settled
 // reading: the edited save loads, and the granted hold is accepted.
 void test('P7: a hand-edited save granting one more hold is accepted after loading [D74, D75]', () => {
-  const storage = createMemoryStorage();
-  const scheduler = createFakeScheduler();
-  const { game } = newGame({ scheduler, storage });
-  game.handleAction(PlayerAction.hold);
-  assert.equal(game.canHoldTetromino, false, 'one hold is used');
-  game.togglePause();
-  game.saveGameSession();
+  const storage = createMemoryStorage()
+  const scheduler = createFakeScheduler()
+  const { game } = newGame({ scheduler, storage })
+  game.handleAction(PlayerAction.hold)
+  assert.equal(game.canHoldTetromino, false, 'one hold is used')
+  game.togglePause()
+  game.saveGameSession()
 
-  const key = 'tetris.savedGameSession';
+  const key = 'tetris.savedGameSession'
   const data = parseJsonObject(
     present(parseSavedRecord(present(storage.getItem(key)))).position
-  );
-  assert.equal(data.canHoldTetromino, false, 'the used hold is stored');
-  data.canHoldTetromino = true;
-  storage.setItem(key, serializeSavedRecord(JSON.stringify(data), true));
+  )
+  assert.equal(data.canHoldTetromino, false, 'the used hold is stored')
+  data.canHoldTetromino = true
+  storage.setItem(key, serializeSavedRecord(JSON.stringify(data), true))
 
-  const loaded = new GameManager({ scheduler: createFakeScheduler(), storage });
-  loaded.loadGameSession();
-  assert.equal(loaded.state, GameState.paused);
-  assert.equal(loaded.canHoldTetromino, true, 'the hand-edited value loads');
-  loaded.togglePause();
-  loaded.handleAction(PlayerAction.hold);
-  assert.equal(loaded.canHoldTetromino, false, 'the granted hold is accepted');
-  assert.equal(loaded.state, GameState.playing);
-});
+  const loaded = new GameManager({ scheduler: createFakeScheduler(), storage })
+  loaded.loadGameSession()
+  assert.equal(loaded.state, GameState.paused)
+  assert.equal(loaded.canHoldTetromino, true, 'the hand-edited value loads')
+  loaded.togglePause()
+  loaded.handleAction(PlayerAction.hold)
+  assert.equal(loaded.canHoldTetromino, false, 'the granted hold is accepted')
+  assert.equal(loaded.state, GameState.playing)
+})

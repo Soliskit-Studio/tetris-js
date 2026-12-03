@@ -10,28 +10,28 @@
 // changes nothing the page or test does: no interception, no injected
 // script, no cache-storage writes, no request blocking, no extra reload and
 // no new waits. The version check stays the first await after the reload.
-import fs from 'node:fs';
-import { hash } from './helpers.js';
+import fs from 'node:fs'
+import { hash } from './helpers.js'
 
 // One collector per test. Every event lands in one ordered list with a
 // millisecond offset from collector creation.
 export function startReloadEvidence(host) {
-  const origin = new URL(host.base).origin;
-  const scope = new URL(host.base).pathname;
-  const start = Date.now();
-  const events = [];
-  const pending = [];
+  const origin = new URL(host.base).origin
+  const scope = new URL(host.base).pathname
+  const start = Date.now()
+  const events = []
+  const pending = []
 
   function record(type, details) {
-    events.push({ at: Date.now() - start, type, ...details });
+    events.push({ at: Date.now() - start, type, ...details })
   }
 
   function sameFixture(url) {
     try {
-      const parsed = new URL(url);
-      return parsed.origin === origin && parsed.pathname.startsWith(scope);
+      const parsed = new URL(url)
+      return parsed.origin === origin && parsed.pathname.startsWith(scope)
     } catch {
-      return false;
+      return false
     }
   }
 
@@ -39,14 +39,14 @@ export function startReloadEvidence(host) {
   // test; a missing file fails the workflow's upload step.
   function guard(label, collect) {
     try {
-      collect();
+      collect()
     } catch (error) {
-      record('collector-error', { label, message: String(error) });
+      record('collector-error', { label, message: String(error) })
     }
   }
 
   function pathOf(url) {
-    return new URL(url).pathname;
+    return new URL(url).pathname
   }
 
   const onResponse = (response) => {
@@ -55,55 +55,55 @@ export function startReloadEvidence(host) {
         !response.request().isNavigationRequest() ||
         !sameFixture(response.url())
       )
-        return;
+        return
       record('navigation', {
         path: pathOf(response.url()),
         status: response.status(),
         fromServiceWorker: response.fromServiceWorker()
-      });
-    });
-  };
+      })
+    })
+  }
   const onRequestFailed = (request) => {
     guard('requestfailed', () => {
-      if (!sameFixture(request.url())) return;
+      if (!sameFixture(request.url())) return
       record('request-failed', {
         path: pathOf(request.url()),
         error: request.failure()?.errorText ?? 'unknown'
-      });
-    });
-  };
+      })
+    })
+  }
   const onConsole = (message) => {
     guard('console', () => {
-      if (message.type() !== 'error') return;
-      const location = message.location();
+      if (message.type() !== 'error') return
+      const location = message.location()
       record('console-error', {
         text: message.text().slice(0, 300),
         path:
           location && location.url && sameFixture(location.url)
             ? pathOf(location.url)
             : null
-      });
-    });
-  };
+      })
+    })
+  }
   const onPageError = (error) => {
     guard('pageerror', () => {
       record('page-error', {
         name: error.name,
         message: String(error.message).slice(0, 300)
-      });
-    });
-  };
+      })
+    })
+  }
   const listeners = [
     ['response', onResponse],
     ['requestfailed', onRequestFailed],
     ['console', onConsole],
     ['pageerror', onPageError]
-  ];
-  record('collector-start', { scope });
+  ]
+  record('collector-start', { scope })
 
   return {
     attach(page) {
-      for (const [event, listener] of listeners) page.on(event, listener);
+      for (const [event, listener] of listeners) page.on(event, listener)
     },
     // Synchronous response getters only, so the version check keeps its
     // exact place as the first await after the reload. The body hash is
@@ -111,22 +111,22 @@ export function startReloadEvidence(host) {
     navigation(response) {
       guard('reload', () => {
         if (!response) {
-          record('reload', { absent: 'reload returned no response' });
-          return;
+          record('reload', { absent: 'reload returned no response' })
+          return
         }
         record('reload', {
           path: pathOf(response.url()),
           status: response.status(),
           fromServiceWorker: response.fromServiceWorker()
-        });
+        })
         pending.push(async () => {
           try {
-            record('reload-body', { sha256: hash(await response.body()) });
+            record('reload-body', { sha256: hash(await response.body()) })
           } catch (error) {
-            record('reload-body', { absent: String(error) });
+            record('reload-body', { absent: String(error) })
           }
-        });
-      });
+        })
+      })
     },
     // The same single immediate evaluation the case already made, widened
     // to carry the browser state beside the version marker.
@@ -136,23 +136,23 @@ export function startReloadEvidence(host) {
         releaseTag: state.releaseTag === undefined ? null : state.releaseTag,
         readyState: state.readyState,
         controller: state.controller
-      });
+      })
     },
     async finish(page, info) {
-      for (const [event, listener] of listeners) page.off(event, listener);
-      for (const job of pending) await job();
+      for (const [event, listener] of listeners) page.off(event, listener)
+      for (const job of pending) await job()
       const report = {
         schema: 1,
         test: 'incomplete or corrupt built update cannot replace a complete installed game',
         scope,
         events
-      };
+      }
       fs.writeFileSync(
         info.outputPath('reload-evidence.json'),
         JSON.stringify(report, null, 2) + '\n'
-      );
+      )
     }
-  };
+  }
 }
 
 // Always leaves a diagnostic file in the test's own output path: when the
@@ -170,8 +170,8 @@ export async function writeReloadEvidence(evidence, page, info) {
         null,
         2
       ) + '\n'
-    );
-    return;
+    )
+    return
   }
-  await evidence.finish(page, info);
+  await evidence.finish(page, info)
 }

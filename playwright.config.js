@@ -1,6 +1,6 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig } from '@playwright/test'
 
-const PORT = 4173;
+const PORT = 4173
 
 export default defineConfig({
   testDir: 'e2e',
@@ -51,4 +51,4 @@ export default defineConfig({
     url: `http://localhost:${String(PORT)}`,
     reuseExistingServer: !process.env.CI
   }
-});
+})

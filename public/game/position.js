@@ -8,7 +8,7 @@
  * @returns {Position}
  */
 export function position(row, column) {
-  return { row, column };
+  return { row, column }
 }
 
 /**
@@ -16,5 +16,5 @@ export function position(row, column) {
  * @returns {Position}
  */
 export function below(pos) {
-  return position(pos.row + 1, pos.column);
+  return position(pos.row + 1, pos.column)
 }

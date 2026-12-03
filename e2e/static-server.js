@@ -1,5 +1,5 @@
-import http from 'node:http';
-import { requestPath, serveStatic } from '../scripts/static-file-server.js';
+import http from 'node:http'
+import { requestPath, serveStatic } from '../scripts/static-file-server.js'
 
 /**
  * Serves a directory on a free port, for tests that need a page they can
@@ -12,21 +12,21 @@ import { requestPath, serveStatic } from '../scripts/static-file-server.js';
 export async function serveDirectory(dir, onRequest) {
   const server = http.createServer((request, response) => {
     // Everything, including URL parsing and onRequest, runs inside the guard.
-    (async () => {
-      const pathname = requestPath(request);
+    ;(async () => {
+      const pathname = requestPath(request)
       if (pathname === null) {
-        response.writeHead(404).end();
-        return;
+        response.writeHead(404).end()
+        return
       }
-      if (onRequest) onRequest(pathname);
-      await serveStatic(request, response, dir, pathname);
+      if (onRequest) onRequest(pathname)
+      await serveStatic(request, response, dir, pathname)
     })().catch((/** @type {unknown} */ error) => {
-      if (!response.headersSent) response.writeHead(500);
-      response.end();
-      console.error(error);
-    });
-  });
-  server.listen(0);
-  await new Promise((resolve) => server.once('listening', resolve));
-  return server;
+      if (!response.headersSent) response.writeHead(500)
+      response.end()
+      console.error(error)
+    })
+  })
+  server.listen(0)
+  await new Promise((resolve) => server.once('listening', resolve))
+  return server
 }
