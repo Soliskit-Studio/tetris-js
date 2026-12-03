@@ -76,7 +76,7 @@ def package_manifest(root, machine, os_release):
     )
     bundle = root / "node_modules/playwright-core/lib/coreBundle.js"
     if (
-        manifest["version"] != "1.65.1"
+        manifest["version"] != lock["version"]
         or manifest["platform"] != "ubuntu24.04-x64"
         or manifest["groups"] != ["tools", "chromium", "webkit"]
         or lock["version"] != manifest["version"]
