@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "version": "1.65.1",
+  "version": "1.65.2",
   "platform": "ubuntu24.04-x64",
   "groups": [
     "tools",
     "chromium",
     "webkit"
   ],
-  "sourceGitHead": "bbd948344ea9a60bf1e6f125c02ca99b2b51593b",
-  "integrity": "sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==",
+  "sourceGitHead": "be480cb5adbb37990e8c7042025ae2dedfdc330a",
+  "integrity": "sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==",
   "bundleSha256": "874451b4e7acf90cda4330be42db2259c9e5036c22150f18016f04768434234c",
   "dependencyTableSha256": "87f30bffb4f06f6a8ee27096739cda4a1e71849224e7c668c8dae82cefc237a7",
   "packages": [
@@ -85,5 +85,5 @@
     "xfonts-scalable",
     "xvfb"
   ],
-  "manifestSha256": "076e4c2430bf605c84b857041f558f861afc8928a3ade2f6bfc065b89175a953"
+  "manifestSha256": "cd23ef70d16da30e1d5e3e037c261597aa469bfd104c620f532eaf900dccaf52"
 }
