@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node index.js",
-    "test": "node scripts/native-coverage.cjs --test --experimental-test-coverage --test-coverage-include=\"public/game/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
+    "test": "node scripts/native-coverage.cjs --test --test-timeout=60000 --experimental-test-coverage --test-coverage-include=\"public/game/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
     "test:e2e": "playwright test && playwright test --config playwright.delivery.config.js && node scripts/browser-coverage.js",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.generated-sw.json",
     "typecheck:tests": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.tests.json",
@@ -20,7 +20,7 @@
     "format:check": "prettier --check .",
     "build": "node scripts/build-release.mjs",
     "verify:release": "node scripts/verify-release.mjs dist .release-evidence",
-    "test:delivery:unit": "node --test delivery-checks/*.js"
+    "test:delivery:unit": "node --test --test-timeout=60000 delivery-checks/*.js"
   },
   "author": "David Solis",
   "license": "MIT",
