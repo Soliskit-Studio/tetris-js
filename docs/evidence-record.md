@@ -8,7 +8,6 @@ Statuses:
 
 - Verified - established against its source on the recorded date. For a fact, the source was read. For a check, a result was recorded at a named commit on the stated platform.
 - Unproven - evidence exists but does not establish the claim (conflicting, stale, or unreadable sources). An Unproven entry cannot support a requirement.
-- Pending - no closing result yet. Where a local or partial result exists, the entry states the local result and the real-platform result separately.
 
 Entries keep their original check dates; nothing was rechecked or rerun for this reformat.
 
