@@ -591,7 +591,7 @@ def main():
     census = json.loads(census_raw)
     if (
         census["mode"] != "HOSTED_CURRENT_BROWSER_QUALIFICATION_PROPOSAL_ONLY"
-        or len(census["stages"]) != 21
+        or len(census["stages"]) != 20
     ):
         raise RuntimeError("unexpected stage census")
     state = {

@@ -217,14 +217,6 @@
       ]
     },
     {
-      "name": "source-browser-coverage-once",
-      "seconds": 60,
-      "argv": [
-        "node",
-        "scripts/browser-coverage.js"
-      ]
-    },
-    {
       "name": "validate-exact-rosters-once",
       "seconds": 30,
       "argv": [

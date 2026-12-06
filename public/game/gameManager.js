@@ -5,6 +5,12 @@
 // and timers) runs through guard(). If an operation throws, or leaves the
 // game breaking one of its invariants, the engine stops in a safe state
 // (game over, no timers), reports the fault and keeps the last good save.
+//
+// The behaviors live in per-behavior parts: managerStorage.js reads and
+// writes storage, gameLoop.js runs gravity and fault containment, and
+// lockDelay.js times the locking of a resting piece. This class wires them
+// together and keeps the shared surface: construction, scoring, the pieces
+// and the player input.
 
 import { below, position } from './position.js'
 import {
@@ -13,24 +19,55 @@ import {
   UPCOMING_COUNT,
   createBoard
 } from './gameState.js'
-import {
-  parseSession,
-  serializeSession,
-  parseSavedRecord,
-  serializeSavedRecord
-} from './session.js'
-import {
-  isValidBoard,
-  isValidFallingPiece,
-  isValidPieceList
-} from './tetromino.js'
 import { TetrominoFactory } from './tetrominoFactory.js'
+import {
+  defaultStorage,
+  readHighScore,
+  writeHighScore,
+  readIsSessionSaved,
+  writeIsSessionSaved,
+  readItem,
+  readSaveItem,
+  readSavedSession,
+  reportToConsole,
+  resetGameSession,
+  loadGameSession,
+  saveGameSession,
+  storageChanged
+} from './managerStorage.js'
+import {
+  failSafe,
+  findInvariantViolation,
+  guard,
+  isPlaying,
+  runChecked,
+  schedule,
+  startGameLoop,
+  stopGameLoop
+} from './gameLoop.js'
+import {
+  cancelLockDelay,
+  landIfResting,
+  lockAndSpawnNext,
+  lockTetrominoInPlace,
+  noteLowestRow,
+  pieceLanded,
+  resetLockDelay,
+  resetLockDelayForNewPiece,
+  startLockDelay
+} from './lockDelay.js'
+
+export {
+  GAME_STORAGE_KEYS,
+  createMemoryStorage,
+  isKeyValueStorage
+} from './managerStorage.js'
 
 /** @typedef {import('./gameState.js').Board} Board */
 /** @typedef {import('./gameState.js').GameStateValue} GameStateValue */
 /** @typedef {import('./gameState.js').PlayerActionValue} PlayerActionValue */
 /** @typedef {import('./tetromino.js').Tetromino} Tetromino */
-/** @typedef {{ getItem(key: string): unknown, setItem(key: string, value: string): void }} KeyValueStorage */
+/** @typedef {import('./managerStorage.js').KeyValueStorage} KeyValueStorage */
 /**
  * A scheduler's clearTimeout accepts exactly the handles its own setTimeout
  * issued: browser timers use numbers, other implementations their own, never
@@ -49,76 +86,8 @@ import { TetrominoFactory } from './tetrominoFactory.js'
  * @property {() => void} [onChange] Called after every action and timer, so the page knows to draw.
  */
 
-// Stored under names of the game's own: GitHub Pages serves every project of
-// an account from one origin, and they all share its localStorage.
-const HIGH_SCORE_KEY = 'tetris.highScore'
-const IS_SESSION_SAVED_KEY = 'tetris.isSessionSaved'
-const SAVED_SESSION_KEY = 'tetris.savedGameSession'
-// The only keys a storage event from another tab can matter to (DSP-5).
-export const GAME_STORAGE_KEYS = [
-  HIGH_SCORE_KEY,
-  IS_SESSION_SAVED_KEY,
-  SAVED_SESSION_KEY
-]
 /** @type {Record<number, number>} */
 const LINE_SCORES = { 1: 100, 2: 300, 3: 500, 4: 800 }
-const MAX_FAULTS_KEPT = 20
-
-export function createMemoryStorage() {
-  /** @type {Map<string, string>} */
-  const values = new Map()
-  return {
-    /** @param {string} key */
-    getItem: (key) => values.get(key) ?? null,
-    /** @param {string} key @param {unknown} value */
-    setItem: (key, value) => {
-      values.set(key, String(value))
-    },
-    /** @param {string} key */
-    removeItem: (key) => {
-      values.delete(key)
-    }
-  }
-}
-
-// A storage must actually store: a slot holding a value without getItem and
-// setItem cannot serve as one, so it falls back to memory exactly as an
-// absent slot does.
-// Exported for direct unit tests: the storage boundary's shape check.
-/** @param {unknown} value @returns {value is KeyValueStorage} */
-export function isKeyValueStorage(value) {
-  if (typeof value !== 'object' || value === null) return false
-  return (
-    typeof Reflect.get(value, 'getItem') === 'function' &&
-    typeof Reflect.get(value, 'setItem') === 'function'
-  )
-}
-
-// A stored value is a string or null. A foreign object in the localStorage
-// slot can return anything; reject such a value loudly instead of letting it
-// flow into number conversion or JSON parsing as if it were text.
-/** @param {unknown} value @returns {string | null} */
-function checkStorageValue(value) {
-  if (typeof value !== 'string' && value !== null)
-    throw new TypeError(
-      'storage.getItem returned a foreign value, not a string or null'
-    )
-  return value
-}
-
-/** @returns {KeyValueStorage} */
-function defaultStorage() {
-  try {
-    // Outside ordinary windows localStorage can be absent, not only throwing;
-    // the fallback is the point.
-    /** @type {unknown} */
-    const slot = Reflect.get(globalThis, 'localStorage')
-    if (isKeyValueStorage(slot)) return slot
-  } catch {
-    // Access can throw in private mode or sandboxed frames.
-  }
-  return createMemoryStorage()
-}
 
 /** @type {Scheduler<ReturnType<typeof globalThis.setTimeout>>} */
 const defaultScheduler = {
@@ -126,17 +95,6 @@ const defaultScheduler = {
   clearTimeout: (handle) => {
     globalThis.clearTimeout(handle)
   }
-}
-
-/** @param {Fault} fault */
-function reportToConsole(fault) {
-  console.error('Tetris stopped safely:', fault.reason, fault.error ?? '')
-}
-
-// Read current state after a call that may synchronously end play.
-/** @param {GameManager} game */
-function isPlaying(game) {
-  return game.state === GameState.playing
 }
 
 export class GameManager {
@@ -192,106 +150,43 @@ export class GameManager {
     return Array.from({ length: UPCOMING_COUNT }, () => this.factory.generate())
   }
 
-  // Storage (@AppStorage equivalents). Reads and writes can throw when
-  // storage is blocked or full; the game keeps working either way.
-
   /**
    * @param {string} key
    * @returns {string | null}
    */
   readItem(key) {
-    /** @type {unknown} */
-    let value
-    try {
-      value = this.storage.getItem(key)
-    } catch {
-      // Unreadable storage counts as empty.
-      return null
-    }
-    // Foreign values fail loudly, outside the unreadable catch above.
-    return checkStorageValue(value)
+    return readItem(this, key)
   }
 
   get highScore() {
-    const value = Number(this.readItem(HIGH_SCORE_KEY))
-    return Number.isSafeInteger(value) ? Math.max(value, 0) : 0
+    return readHighScore(this)
   }
 
   /** @param {number} value */
   set highScore(value) {
-    try {
-      this.storage.setItem(HIGH_SCORE_KEY, String(value))
-    } catch {
-      // Not saved.
-    }
+    writeHighScore(this, value)
   }
 
-  // Save reads distinguish absent content from an operation that failed.
   /** @param {string} key @returns {{kind: 'value', value: string} | {kind: 'absent', value: null} | {kind: 'unreadable', value: null}} */
   readSaveItem(key) {
-    /** @type {unknown} */
-    let value
-    try {
-      value = this.storage.getItem(key)
-    } catch {
-      return { kind: 'unreadable', value: null }
-    }
-    // Foreign values fail loudly, outside the unreadable catch above.
-    const checked = checkStorageValue(value)
-    return checked === null
-      ? { kind: 'absent', value: null }
-      : { kind: 'value', value: checked }
+    return readSaveItem(this, key)
   }
 
-  // Always fresh: Continue cannot restore an object from an earlier check.
   readSavedSession() {
-    if (this.sessionSaveWithdrawn) return null
-    const content = this.readSaveItem(SAVED_SESSION_KEY)
-    if (content.kind !== 'value') return null
-    const record = parseSavedRecord(content.value)
-    const session =
-      record &&
-      parseSession(record.position, { rows: this.rows, columns: this.columns })
-    if (!session) this.isSessionSaved = false
-    return record?.available ? session : null
+    return readSavedSession(this)
   }
 
-  // The page checks every frame; unchanged eligibility needs no more reads.
   get isSessionSaved() {
-    this.storedIsSessionSaved ??= this.readSavedSession() !== null
-    return this.storedIsSessionSaved
+    return readIsSessionSaved(this)
   }
 
   /** @param {boolean} value */
   set isSessionSaved(value) {
-    if (value) return // Publication happens only in saveGameSession.
-    this.sessionSaveWithdrawn = true
-    this.storageChanged()
-    const content = this.readSaveItem(SAVED_SESSION_KEY)
-    if (content.kind !== 'value') return
-    const record = parseSavedRecord(content.value)
-    const valid =
-      record &&
-      parseSession(record.position, { rows: this.rows, columns: this.columns })
-    try {
-      if (record && valid) {
-        if (record.available)
-          this.storage.setItem(
-            SAVED_SESSION_KEY,
-            serializeSavedRecord(record.position, false)
-          )
-      } else {
-        // Refused content is retained verbatim, including malformed envelopes.
-        this.storage.setItem(IS_SESSION_SAVED_KEY, 'false')
-      }
-    } catch {
-      // This session stays withdrawn even when storage refuses the write.
-    }
+    writeIsSessionSaved(this, value)
   }
 
-  // Called when another tab changes storage, so stale values are not used.
   storageChanged() {
-    this.storedIsSessionSaved = undefined
+    storageChanged(this)
   }
 
   get standardDropInterval() {
@@ -299,62 +194,15 @@ export class GameManager {
   }
 
   resetGameSession() {
-    this.state = GameState.paused
-    this.gameBoard = createBoard(this.rows, this.columns)
-    this.boardVersion += 1
-    this.score = 0
-    // A full bag, so the game's first seven pieces are all different.
-    this.factory.resetBag?.()
-    this.currentTetromino = this.factory.generate().spawned(this.columns)
-    this.nextTetrominos = this.generateUpcoming()
-    this.heldTetromino = null
-    this.canHoldTetromino = true
-    this.resetLockDelayForNewPiece()
-    this.isSessionSaved = false
+    resetGameSession(this)
   }
 
-  // Loads a valid saved game. A refused save stays stored, but Continue
-  // attempts to mark it unavailable. A missing or unreadable save is left alone.
   loadGameSession() {
-    const session = this.readSavedSession()
-    if (!session) return
-    this.storageChanged()
-    this.state = GameState.paused
-    this.gameBoard = session.gameBoard
-    this.boardVersion += 1
-    this.score = session.score
-    this.currentTetromino = session.currentTetromino
-    this.nextTetrominos = session.nextTetrominos
-    this.heldTetromino = session.heldTetromino
-    this.canHoldTetromino = session.canHoldTetromino
-    this.factory.resetBag?.(session.bag)
-    this.cancelLockDelay()
-    this.lockDelayResetCount = session.lockDelayResetCount
-    this.lowestRowReached = session.lowestRowReached
+    loadGameSession(this)
   }
 
   saveGameSession() {
-    let session
-    let record
-    try {
-      session = serializeSession(this)
-      if (!parseSession(session, { rows: this.rows, columns: this.columns }))
-        throw new Error()
-      record = serializeSavedRecord(session, true)
-    } catch (error) {
-      // Serialization is an engine failure, not a refused storage operation.
-      // Still withdraw the failed save before the guard reports the error.
-      this.isSessionSaved = false
-      throw error
-    }
-    try {
-      this.storage.setItem(SAVED_SESSION_KEY, record)
-    } catch {
-      this.isSessionSaved = false
-      return
-    }
-    this.storageChanged()
-    this.sessionSaveWithdrawn = false
+    saveGameSession(this)
   }
 
   generateNextTetromino() {
@@ -396,90 +244,39 @@ export class GameManager {
   }
 
   startLockDelay() {
-    this.scheduler.clearTimeout(this.lockDelayTask)
-    // Leaving play cancels this timer (checked by SAF-4); a timer left
-    // behind by a failed cancellation can still fire after the stop, so
-    // the callback does game-changing work only while playing (SAF-3).
-    this.lockDelayTask = this.schedule(() => {
-      this.lockDelayTask = null
-      // A timer left behind by a failed cancellation must not change a
-      // stopped game when it fires.
-      if (this.state !== GameState.playing) return
-      this.lockAndSpawnNext()
-      if (isPlaying(this)) this.startGameLoop()
-    }, this.lockDelayInterval * 1000)
+    startLockDelay(this)
   }
 
-  // The lock delay runs from the moment the piece comes to rest, however it
-  // got there: falling, moving, turning, appearing, or play resuming.
   landIfResting() {
-    if (this.isOnSurface) this.pieceLanded()
+    landIfResting(this)
   }
 
   pieceLanded() {
-    if (this.lockDelayTask !== null) return
-    if (this.lockDelayResetCount >= this.maxLockDelayResets) {
-      this.lockAndSpawnNext()
-    } else {
-      this.startLockDelay()
-    }
+    pieceLanded(this)
   }
 
   resetLockDelay() {
-    const reachedNewLow = this.noteLowestRow()
-    if (this.lockDelayTask === null) {
-      this.landIfResting()
-    } else if (!this.isOnSurface) {
-      this.cancelLockDelay()
-    } else if (
-      reachedNewLow ||
-      this.lockDelayResetCount < this.maxLockDelayResets
-    ) {
-      if (!reachedNewLow) this.lockDelayResetCount += 1
-      this.startLockDelay()
-    }
+    resetLockDelay(this)
   }
 
   noteLowestRow() {
-    const row = Math.max(...this.currentTetromino.cells.map((cell) => cell.row))
-    if (row <= this.lowestRowReached) return false
-    this.lowestRowReached = row
-    this.lockDelayResetCount = 0
-    return true
+    return noteLowestRow(this)
   }
 
   resetLockDelayForNewPiece() {
-    this.cancelLockDelay()
-    this.lockDelayResetCount = 0
-    this.lowestRowReached = Math.max(
-      ...this.currentTetromino.cells.map((cell) => cell.row)
-    )
+    resetLockDelayForNewPiece(this)
   }
 
   cancelLockDelay() {
-    this.scheduler.clearTimeout(this.lockDelayTask)
-    this.lockDelayTask = null
+    cancelLockDelay(this)
   }
 
   lockAndSpawnNext() {
-    this.lockTetrominoInPlace()
-    const clearedLines = this.clearFullRows()
-    if (this.state !== GameState.playing) return
-    this.generateNextTetromino()
-    if (clearedLines && isPlaying(this)) {
-      this.saveGameSession()
-    }
+    lockAndSpawnNext(this)
   }
 
-  // The piece always fits on the board (checked by the invariant monitor).
   lockTetrominoInPlace() {
-    for (const cell of this.currentTetromino.cells) {
-      this.gameBoard[cell.row][cell.column] = {
-        isFilled: true,
-        color: this.currentTetromino.color
-      }
-    }
-    this.boardVersion += 1
+    lockTetrominoInPlace(this)
   }
 
   clearFullRows() {
@@ -526,130 +323,43 @@ export class GameManager {
   }
 
   startGameLoop() {
-    this.stopGameLoop()
-    const interval = this.standardDropInterval
-    // Only runs while playing: leaving play stops it (checked by SAF-4).
-    this.gameLoopTask = this.schedule(() => {
-      this.gameLoopTask = null
-      this.dropTetromino()
-    }, interval * 1000)
+    startGameLoop(this)
   }
 
   stopGameLoop() {
-    this.scheduler.clearTimeout(this.gameLoopTask)
-    this.gameLoopTask = null
+    stopGameLoop(this)
   }
 
-  // Fault containment
-
-  // Timers run their callback through the guard, like player actions.
   /**
    * @param {() => void} callback
    * @param {number} ms
    * @returns {unknown} The timer handle.
    */
   schedule(callback, ms) {
-    return this.scheduler.setTimeout(() => {
-      this.guard(callback)
-    }, ms)
+    return schedule(this, callback, ms)
   }
 
-  // Runs one operation, catching errors and checking the invariants after
-  // it, then reports that the game may have changed.
   /** @param {() => void} operation */
   guard(operation) {
-    this.runChecked(operation)
-    this.onChange()
+    guard(this, operation)
   }
 
   /** @param {() => void} operation */
   runChecked(operation) {
-    /** @type {string | null} */
-    let violation
-    try {
-      operation()
-      // Inside the try too: state broken in a way the check does not expect
-      // can make the check itself throw.
-      violation = this.findInvariantViolation()
-    } catch (error) {
-      this.failSafe('unexpected error', error)
-      return
-    }
-    if (violation) this.failSafe(violation)
+    runChecked(this, operation)
   }
 
-  // Returns a description of the first broken invariant, or null.
   /** @returns {string | null} */
   findInvariantViolation() {
-    const board = this.gameBoard
-    if (
-      !Array.isArray(board) ||
-      board.length !== this.rows ||
-      !board.every((row) => Array.isArray(row) && row.length === this.columns)
-    ) {
-      return 'board is not 20 by 10'
-    }
-    if (!isValidBoard(board)) return 'board contains an invalid cell'
-    const upcoming = this.nextTetrominos
-    if (upcoming.length !== UPCOMING_COUNT) return 'upcoming pieces missing'
-    if (!isValidPieceList(upcoming))
-      return 'upcoming piece is not a valid piece'
-    if (!Number.isSafeInteger(this.score) || this.score < 0)
-      return 'score is invalid'
-    if (
-      this.state !== GameState.gameOver &&
-      !isValidFallingPiece(this.currentTetromino, board)
-    )
-      return 'piece is invalid or overlaps the board'
-    if (this.state === GameState.playing) {
-      // The engine stores null for no timer and the scheduler's handle
-      // otherwise. Undefined is neither, so the checks here report it.
-      if (this.gameLoopTask == null) return 'gravity stopped while playing'
-      if (this.lockDelayTask !== null && !this.isOnSurface)
-        return 'lock delay running off the surface'
-      if (this.lockDelayTask == null && this.isOnSurface)
-        return 'piece resting with no lock delay'
-    } else if (this.gameLoopTask !== null || this.lockDelayTask !== null) {
-      return 'timers running while not playing'
-    }
-    return null
+    return findInvariantViolation(this)
   }
 
-  // Safe state: game over with every timer stopped. Storage is left alone,
-  // so the last good save can still be continued.
   /**
    * @param {string} reason
    * @param {unknown} [error]
    */
   failSafe(reason, error) {
-    this.state = GameState.gameOver
-    // A scheduler can refuse to cancel a timer; that must not skip the
-    // record or the report. A forgotten timer left behind fires into a
-    // game that is already over and changes nothing there.
-    try {
-      this.stopGameLoop()
-    } catch {
-      this.gameLoopTask = null
-    }
-    try {
-      this.cancelLockDelay()
-    } catch {
-      this.lockDelayTask = null
-    }
-    const fault = { reason, error }
-    // Keeping the record and reporting are tried apart, so neither can stop
-    // the other, and the catches are empty, so nothing in them can throw.
-    try {
-      this.faults.push(fault)
-      if (this.faults.length > MAX_FAULTS_KEPT) this.faults.shift()
-    } catch {
-      // Keeping the record must never make things worse.
-    }
-    try {
-      this.onFault(fault)
-    } catch {
-      // Reporting must never make things worse.
-    }
+    failSafe(this, reason, error)
   }
 
   // Player input

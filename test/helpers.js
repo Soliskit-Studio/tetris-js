@@ -19,6 +19,8 @@ import { allPieces, PieceColors } from '../public/game/tetrominoFactory.js'
  */
 
 // Manual clock so timer driven behavior (gravity, lock delay) is deterministic.
+/** @typedef {ReturnType<typeof createFakeScheduler>} FakeScheduler */
+
 export function createFakeScheduler() {
   let now = 0
   let nextHandle = 1
