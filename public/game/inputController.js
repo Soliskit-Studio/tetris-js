@@ -160,37 +160,8 @@ export class InputController {
     const key = KEY_ALIASES[event.code] ?? event.code
     const token = `key:${event.code}`
     const fresh = !this.heldKeys.has(event.code)
-    const modifierHeld = event.metaKey || event.ctrlKey || event.altKey
-    // A key pressed with a modifier is left to the browser and never counts
-    // as held: macOS sends no keyup for a key let go while Cmd is down, so
-    // it would stay held forever.
-    if (pressed && modifierHeld) return
-    // Remember physical keys even outside play, separately from active holds:
-    // a duplicate down without a release must not become fresh on resume.
-    if (pressed && !event.repeat) this.heldKeys.add(event.code)
-    else if (!pressed) this.heldKeys.delete(event.code)
-
-    // While the pause screen asks to confirm New Game, keys belong to its
-    // dialog and press its buttons, except a held key repeating: the Enter
-    // that asked must not go on to answer. Escape answers no here rather
-    // than leaving the dialog to the browser, so the game hears of it at once,
-    // and the left and right arrows move between the buttons, as on a
-    // controller.
-    if (this.gameManager.isConfirmingNewGame) {
-      if (event.repeat) {
-        event.preventDefault()
-      } else if (pressed && key === 'Escape') {
-        event.preventDefault()
-        this.gameManager.cancelNewGame()
-      } else if (
-        pressed &&
-        (event.code === 'ArrowLeft' || event.code === 'ArrowRight')
-      ) {
-        event.preventDefault()
-        this.questionButtons.move(event.code === 'ArrowLeft' ? -1 : 1)
-      }
-      return
-    }
+    if (!this.rememberKey(event, pressed)) return
+    if (this.answerQuestionWithKey(event, key, pressed)) return
 
     const handled =
       key === 'KeyA' ||
@@ -204,26 +175,97 @@ export class InputController {
     if (pressed && event.repeat) return
 
     if (key === 'KeyA' || key === 'KeyD') {
-      if (pressed && fresh && this.gameManager.state === GameState.playing) {
-        this.heldDirections.set(
-          token,
-          key === 'KeyA' ? PlayerAction.moveLeft : PlayerAction.moveRight
-        )
-      } else if (!pressed) this.heldDirections.delete(token)
-      this.resumeHeldMovement()
+      this.trackHeldMovementKey(key, token, pressed, fresh)
     } else if (key === 'KeyS') {
-      if (pressed && fresh && this.gameManager.state === GameState.playing) {
-        this.heldDrops.add(token)
-        // One row at once, then steady soft drop while any token is held.
-        this.gameManager.softDrop()
-      } else if (!pressed) this.heldDrops.delete(token)
-      this.updateSoftDrop()
+      this.trackHeldDropKey(token, pressed, fresh)
     } else if (pressed && (key === 'KeyP' || key === 'Escape')) {
-      this.gameManager.togglePause()
-      if (this.gameManager.state === GameState.paused) this.releaseForPause()
+      this.pauseFromKey()
     } else if (pressed) {
       this.gameManager.handleAction(KEY_ACTIONS[key])
     }
+  }
+
+  // A key pressed with a modifier is left to the browser and never counts
+  // as held: macOS sends no keyup for a key let go while Cmd is down, so
+  // it would stay held forever. Physical keys are remembered even outside
+  // play, separately from active holds: a duplicate down without a release
+  // must not become fresh on resume. Returns whether the key is the game's.
+  /**
+   * @param {KeyboardEvent} event
+   * @param {boolean} pressed
+   * @returns {boolean}
+   */
+  rememberKey(event, pressed) {
+    if (pressed && (event.metaKey || event.ctrlKey || event.altKey))
+      return false
+    if (pressed && !event.repeat) this.heldKeys.add(event.code)
+    else if (!pressed) this.heldKeys.delete(event.code)
+    return true
+  }
+
+  // While the pause screen asks to confirm New Game, keys belong to its
+  // dialog and press its buttons, except a held key repeating: the Enter
+  // that asked must not go on to answer. Escape answers no here rather
+  // than leaving the dialog to the browser, so the game hears of it at once,
+  // and the left and right arrows move between the buttons, as on a
+  // controller. Returns whether the dialog took the key.
+  /**
+   * @param {KeyboardEvent} event
+   * @param {string} key
+   * @param {boolean} pressed
+   * @returns {boolean}
+   */
+  answerQuestionWithKey(event, key, pressed) {
+    if (!this.gameManager.isConfirmingNewGame) return false
+    if (event.repeat) {
+      event.preventDefault()
+    } else if (pressed && key === 'Escape') {
+      event.preventDefault()
+      this.gameManager.cancelNewGame()
+    } else if (
+      pressed &&
+      (event.code === 'ArrowLeft' || event.code === 'ArrowRight')
+    ) {
+      event.preventDefault()
+      this.questionButtons.move(event.code === 'ArrowLeft' ? -1 : 1)
+    }
+    return true
+  }
+
+  /**
+   * @param {string} key KeyA or KeyD.
+   * @param {string} token
+   * @param {boolean} pressed
+   * @param {boolean} fresh
+   */
+  trackHeldMovementKey(key, token, pressed, fresh) {
+    if (pressed && fresh && this.gameManager.state === GameState.playing) {
+      this.heldDirections.set(
+        token,
+        key === 'KeyA' ? PlayerAction.moveLeft : PlayerAction.moveRight
+      )
+    } else if (!pressed) this.heldDirections.delete(token)
+    this.resumeHeldMovement()
+  }
+
+  /**
+   * @param {string} token
+   * @param {boolean} pressed
+   * @param {boolean} fresh
+   */
+  trackHeldDropKey(token, pressed, fresh) {
+    if (pressed && fresh && this.gameManager.state === GameState.playing) {
+      this.heldDrops.add(token)
+      // One row at once, then steady soft drop while any token is held.
+      this.gameManager.softDrop()
+    } else if (!pressed) this.heldDrops.delete(token)
+    this.updateSoftDrop()
+  }
+
+  // P or Escape toggles the pause; landing on the pause screen releases held input.
+  pauseFromKey() {
+    this.gameManager.togglePause()
+    if (this.gameManager.state === GameState.paused) this.releaseForPause()
   }
 
   /** @returns {boolean} Whether a gamepad is connected. */
@@ -247,42 +289,85 @@ export class InputController {
    */
   processInput(pressed, xAxis, yAxis) {
     const wasPlaying = this.gameManager.state === GameState.playing
-    const newPresses = new Set(
-      [...pressed].filter((button) => !this.heldButtons.has(button))
-    )
-    this.heldButtons = pressed
+    const newPresses = this.rememberButtons(pressed)
     const [directions, drops] = this.readPadControls(pressed, xAxis, yAxis)
     // Dialog navigation keeps its existing left-first physical selection.
-    const direction =
-      xAxis < -0.5 || pressed.has('left')
-        ? PlayerAction.moveLeft
-        : xAxis > 0.5 || pressed.has('right')
-          ? PlayerAction.moveRight
-          : null
+    const direction = this.padDialogDirection(pressed, xAxis)
     // Blur requires horizontal and down controls to return to rest together.
     if (directions.size === 0 && drops.size === 0) this.padNeedsRest = false
     const previousDirections = this.padDirections
     const previousDrops = this.padDrops
     this.padDirections = directions
     this.padDrops = drops
-    // While the pause screen asks to confirm New Game, left and right on the
-    // stick or directional pad move between its buttons, once per push, A
-    // presses the selected one and B cancels; nothing else acts. The pad's
-    // direction is still tracked, so a push held as the question closes does
-    // not then move a piece.
-    if (this.gameManager.isConfirmingNewGame) {
-      if (newPresses.has('a')) this.questionButtons.press()
-      else if (newPresses.has('b')) this.gameManager.cancelNewGame()
-      else if (direction && direction !== this.padDirection)
-        this.questionButtons.move(direction === PlayerAction.moveLeft ? -1 : 1)
-      this.padDirection = direction
-      return
-    }
+    if (this.answerQuestionWithPad(newPresses, direction)) return
+    this.actOnPadButtons(newPresses)
+    const movementChanged = this.admitPadHolds(
+      wasPlaying,
+      directions,
+      drops,
+      previousDirections,
+      previousDrops
+    )
+    this.padDirection = direction
+    this.updateSoftDrop()
+    if (movementChanged) this.resumeHeldMovement()
+  }
 
-    // Menu and View change what the game is doing, so they act alone: a
-    // button pressed at the same moment would act on the new state, such as
-    // A hard dropping the first piece of the game Menu just started. Moving
-    // and soft dropping follow what is held, so they carry on below.
+  // Buttons are remembered as physically held before anything acts, so a
+  // press is fresh exactly once. Returns the presses that are new.
+  /**
+   * @param {Set<string>} pressed
+   * @returns {Set<string>}
+   */
+  rememberButtons(pressed) {
+    const newPresses = new Set(
+      [...pressed].filter((button) => !this.heldButtons.has(button))
+    )
+    this.heldButtons = pressed
+    return newPresses
+  }
+
+  /**
+   * @param {Set<string>} pressed
+   * @param {number} xAxis
+   * @returns {PlayerActionValue | null}
+   */
+  padDialogDirection(pressed, xAxis) {
+    return xAxis < -0.5 || pressed.has('left')
+      ? PlayerAction.moveLeft
+      : xAxis > 0.5 || pressed.has('right')
+        ? PlayerAction.moveRight
+        : null
+  }
+
+  // While the pause screen asks to confirm New Game, left and right on the
+  // stick or directional pad move between its buttons, once per push, A
+  // presses the selected one and B cancels; nothing else acts. The pad's
+  // direction is still tracked, so a push held as the question closes does
+  // not then move a piece. Returns whether the dialog took the input.
+  /**
+   * @param {Set<string>} newPresses
+   * @param {PlayerActionValue | null} direction
+   * @returns {boolean}
+   */
+  answerQuestionWithPad(newPresses, direction) {
+    if (!this.gameManager.isConfirmingNewGame) return false
+    if (newPresses.has('a')) this.questionButtons.press()
+    else if (newPresses.has('b')) this.gameManager.cancelNewGame()
+    else if (direction && direction !== this.padDirection)
+      this.questionButtons.move(direction === PlayerAction.moveLeft ? -1 : 1)
+    this.padDirection = direction
+    return true
+  }
+
+  // Menu and View change what the game is doing, so they act alone: a
+  // button pressed at the same moment would act on the new state, such as
+  // A hard dropping the first piece of the game Menu just started. Moving
+  // and soft dropping follow what is held, so they carry on afterwards.
+  /**
+   * @param {Set<string>} newPresses
+   */
+  actOnPadButtons(newPresses) {
     if (newPresses.has('menu')) {
       if (this.gameManager.state === GameState.gameOver) {
         this.gameManager.handleAction(PlayerAction.newGame)
@@ -302,10 +387,27 @@ export class InputController {
       )
       for (const action of actions) this.gameManager.handleAction(action)
     }
+  }
 
-    // Admit only fresh physical holds made during play. Remember spent
-    // holds in the pad snapshot, so resume or an unrelated release cannot
-    // make them fresh. A stick reversal is a new hold of that same token.
+  // Admit only fresh physical holds made during play. Remember spent
+  // holds in the pad snapshot, so resume or an unrelated release cannot
+  // make them fresh. A stick reversal is a new hold of that same token.
+  // Returns whether the held movement changed.
+  /**
+   * @param {boolean} wasPlaying
+   * @param {Map<symbol, PlayerActionValue>} directions
+   * @param {Set<symbol>} drops
+   * @param {Map<symbol, PlayerActionValue>} previousDirections
+   * @param {Set<symbol>} previousDrops
+   * @returns {boolean}
+   */
+  admitPadHolds(
+    wasPlaying,
+    directions,
+    drops,
+    previousDirections,
+    previousDrops
+  ) {
     const active =
       wasPlaying &&
       this.gameManager.state === GameState.playing &&
@@ -327,9 +429,7 @@ export class InputController {
     for (const token of drops) {
       if (active && !previousDrops.has(token)) this.heldDrops.add(token)
     }
-    this.padDirection = direction
-    this.updateSoftDrop()
-    if (movementChanged) this.resumeHeldMovement()
+    return movementChanged
   }
 
   /**

@@ -167,7 +167,7 @@ jobs:
             for f in "${game_files[@]}"; do
               base=$(basename "$f" .js)
               case "$f" in
-                public/game/inputController.js) ranges=("1-157" "158-333" "334-99999") ;;
+                public/game/inputController.js) ranges=("1-187" "188-362" "363-99999") ;;
                 public/game/tetromino.js) ranges=("1-172" "173-99999") ;;
                 *) ranges=() ;;
               esac
