@@ -37,15 +37,15 @@ export default defineConfig(
   promiseRecommended,
   prettierRecommended,
   {
-    // tsconfig.json covers public/game/** and public/script.js with checkJs,
+    // tsconfig.json covers public/game/**, public/page/** and public/script.js with checkJs,
     // so the project service can type them.
-    files: ['public/game/**/*.js', 'public/script.js'],
+    files: ['public/game/**/*.js', 'public/page/**/*.js', 'public/script.js'],
     extends: [
       ...tseslint.configs.recommendedTypeChecked,
       ...tseslint.configs.strictTypeChecked
     ].map((config) => ({
       ...config,
-      files: ['public/game/**/*.js', 'public/script.js']
+      files: ['public/game/**/*.js', 'public/page/**/*.js', 'public/script.js']
     })),
     languageOptions: {
       globals: { ...globals.browser },

@@ -14,5 +14,5 @@
     "noFallthroughCasesInSwitch": true,
     "exactOptionalPropertyTypes": true
   },
-  "include": ["public/game/**/*.js", "public/script.js"]
+  "include": ["public/game/**/*.js", "public/page/**/*.js", "public/script.js"]
 }

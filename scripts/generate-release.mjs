@@ -116,20 +116,25 @@ export async function generateRelease(
     '<style>\n' + css.code + '</style>'
   )
   const preloads = [
-    'gameManager.js',
-    'gameState.js',
-    'inputController.js',
-    'position.js',
-    'session.js',
-    'tetromino.js',
-    'tetrominoFactory.js'
+    'game/gameManager.js',
+    'game/gameState.js',
+    'game/inputController.js',
+    'game/position.js',
+    'game/session.js',
+    'game/tetromino.js',
+    'game/tetrominoFactory.js',
+    'game/managerStorage.js',
+    'game/gameLoop.js',
+    'game/lockDelay.js',
+    'page/admission.js',
+    'page/controls.js',
+    'page/dragInput.js',
+    'page/drawing.js',
+    'page/drawScheduler.js',
+    'page/wakeLock.js'
   ]
   for (const file of preloads) {
-    html = one(
-      html,
-      '<link rel="modulepreload" href="game/' + file + '" />',
-      ''
-    )
+    html = one(html, '<link rel="modulepreload" href="' + file + '" />', '')
   }
   html = one(
     html,
@@ -230,7 +235,7 @@ worker.addEventListener('fetch', event => {
   }
   // Exact known legacy gameplay paths fail closed. Unknown unrelated requests
   // retain network handling rather than inventing an application-wide block.
-  const legacy = ['script.js', 'style.css', 'game/gameManager.js', 'game/gameState.js', 'game/inputController.js', 'game/position.js', 'game/session.js', 'game/tetromino.js', 'game/tetrominoFactory.js'];
+  const legacy = ['script.js', 'style.css', 'game/gameManager.js', 'game/gameState.js', 'game/inputController.js', 'game/position.js', 'game/session.js', 'game/tetromino.js', 'game/tetrominoFactory.js', 'game/managerStorage.js', 'game/gameLoop.js', 'game/lockDelay.js', 'page/admission.js', 'page/controls.js', 'page/dragInput.js', 'page/drawing.js', 'page/drawScheduler.js', 'page/wakeLock.js'];
   /** @type {string | null} */
   let decoded;
   try { decoded = decodeURIComponent(relative); } catch { decoded = null; }
