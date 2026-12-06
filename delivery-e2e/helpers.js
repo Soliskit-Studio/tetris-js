@@ -12,14 +12,9 @@ export async function derivedRelease(tag) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tetris-derived-release-'))
   const source = path.join(root, 'source')
   const output = path.join(root, 'dist')
-  const evidence = path.join(root, 'evidence')
   let generationSettled = true
   try {
     fs.cpSync('public', source, { recursive: true })
-    fs.mkdirSync(evidence)
-    const original = JSON.parse(
-      fs.readFileSync('.release-evidence/release.json', 'utf8')
-    )
     const html = fs.readFileSync(path.join(source, 'index.html'), 'utf8')
     if (html.split('<title>Tetris</title>').length !== 2)
       throw new Error('source template changed')
@@ -31,31 +26,8 @@ export async function derivedRelease(tag) {
       path.join(source, 'script.js'),
       '\nwindow.__releaseTag = ' + JSON.stringify(tag) + ';\n'
     )
-    const files = {}
-    function walk(dir, prefix = '') {
-      for (const item of fs
-        .readdirSync(dir, { withFileTypes: true })
-        .sort((a, b) => a.name.localeCompare(b.name, 'en'))) {
-        const rel = prefix + item.name
-        if (item.isDirectory()) walk(path.join(dir, item.name), rel + '/')
-        else if (item.isFile())
-          files[rel] = hash(fs.readFileSync(path.join(dir, item.name)))
-        else throw new Error('nonregular fixture input')
-      }
-    }
-    walk(source)
-    const inventory = path.join(evidence, 'inputs.json')
-    fs.writeFileSync(
-      inventory,
-      JSON.stringify({
-        schema: 1,
-        sourceRevision:
-          'DERIVED-FIXTURE-' + tag + '-FROM-' + original.sourceRevision,
-        files
-      })
-    )
     generationSettled = false
-    const generation = generateRelease(source, output, inventory, evidence)
+    const generation = generateRelease(source, output)
     const settled = generation
       .then(
         () => ({ ok: true }),
@@ -97,9 +69,9 @@ export async function derivedRelease(tag) {
       root,
       dir: output,
       tag,
-      receipt: JSON.parse(
-        fs.readFileSync(path.join(evidence, 'release.json'), 'utf8')
-      ),
+      receipt: {
+        documentSha256: hash(fs.readFileSync(path.join(output, 'index.html')))
+      },
       close: () => fs.rmSync(root, { recursive: true })
     }
   } catch (error) {

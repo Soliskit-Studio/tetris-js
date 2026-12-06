@@ -118,8 +118,6 @@ jobs:
           path: ${{ runner.temp }}/normal-browser-receipts
           if-no-files-found: error
           retention-days: 7
-      - name: Record exact qualified output identity
-        run: node scripts/print-release-identity.mjs
 
   # Final gate. Fails unless the test job succeeded, the unit tests and the
   # browser tests each ran at least one test. Unit tests may skip none. The

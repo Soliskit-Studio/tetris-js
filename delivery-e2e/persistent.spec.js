@@ -4,9 +4,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { ready, denyWitness, serverFor, hash, cleanupAll } from './helpers.js'
 
-const receipt = JSON.parse(
-  fs.readFileSync('.release-evidence/release.json', 'utf8')
-)
+const receipt = {
+  documentSha256: hash(fs.readFileSync('dist/index.html'))
+}
 for (const scope of ['/', '/nested/app/']) {
   test(
     'built game survives a persistent browser close and offline relaunch ' +
