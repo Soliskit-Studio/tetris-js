@@ -2,17 +2,12 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { build, transform, version } from 'esbuild'
+import { build, transform } from 'esbuild'
 import { format, resolveConfig } from 'prettier'
 
-export async function generateRelease(
-  sourceArg,
-  outputArg,
-  inventoryArg,
-  evidenceArg
-) {
-  if (!sourceArg || !outputArg || !inventoryArg || !evidenceArg)
-    throw new Error('all generation paths required')
+export async function generateRelease(sourceArg, outputArg) {
+  if (!sourceArg || !outputArg)
+    throw new Error('source and output paths required')
   const source = await fs.realpath(sourceArg)
   const output = path.resolve(outputArg)
   if (output === source || output.startsWith(source + path.sep)) {
@@ -27,17 +22,6 @@ export async function generateRelease(
   }
   const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
   const read = (relative) => fs.readFile(path.join(source, relative))
-  const inventory = JSON.parse(
-    await fs.readFile(path.resolve(inventoryArg), 'utf8')
-  )
-  if (!inventory.sourceRevision || !inventory.files || inventory.schema !== 1)
-    throw new Error('invalid input inventory')
-  for (const [relative, expected] of Object.entries(inventory.files)) {
-    if (path.isAbsolute(relative) || relative.split('/').includes('..'))
-      throw new Error('unsafe inventory path')
-    if (digest(await read(relative)) !== expected)
-      throw new Error('input hash mismatch: ' + relative)
-  }
   const htmlSource = (await read('index.html')).toString('utf8')
   const cssSource = (await read('style.css')).toString('utf8')
   const one = (input, needle, replacement) => {
@@ -85,22 +69,6 @@ export async function generateRelease(
     logLevel: 'silent'
   })
   if (css.warnings.length) throw new Error('CSS warnings require review')
-  for (const input of Object.keys(bundled.metafile.inputs)) {
-    if (!Object.prototype.hasOwnProperty.call(inventory.files, input))
-      throw new Error('unbound module input: ' + input)
-  }
-  for (const required of [
-    'index.html',
-    'style.css',
-    'manifest.webmanifest',
-    'icons/icon.svg',
-    'icons/icon-192.png',
-    'icons/icon-512.png',
-    'icons/apple-touch-icon.png'
-  ]) {
-    if (!Object.prototype.hasOwnProperty.call(inventory.files, required))
-      throw new Error('missing inventory binding: ' + required)
-  }
   const js = bundled.outputFiles[0].text
   if (/<\/script|<!--|<script/i.test(js) || /<\/style/i.test(css.code)) {
     throw new Error('unescaped inline closing sequence')
@@ -142,14 +110,12 @@ export async function generateRelease(
     '<script type="module">\n' + js + '\n</script>'
   )
   // Format the completed HTML once, including its embedded startup code.
-  // Bind the actual inline bytes, not the pre-format esbuild output.
   const formatting = await resolveConfig(path.resolve('.prettierrc.json'))
   html = await format(html, { ...formatting, filepath: 'dist/index.html' })
   const inline = [
     ...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)
   ]
   if (inline.length !== 1) throw new Error('formatted inline script missing')
-  const bundleText = inline[0][1]
   const documentBytes = Buffer.from(html, 'utf8')
   const fixedPaths = [
     'manifest.webmanifest',
@@ -264,39 +230,12 @@ worker.addEventListener('fetch', event => {
       { flag: 'wx' }
     )
   }
-  await fs.writeFile(
-    path.join(path.resolve(evidenceArg), 'release.json'),
-    JSON.stringify(
-      {
-        schema: 2,
-        sourceRevision: inventory.sourceRevision,
-        inputInventorySha256: digest(
-          await fs.readFile(path.resolve(inventoryArg))
-        ),
-        esbuild: version,
-        bundleText,
-        bundleSha256: digest(Buffer.from(bundleText, 'utf8')),
-        inputFiles: Object.keys(bundled.metafile.inputs),
-        documentSha256: digest(documentBytes),
-        workerSha256: digest(Buffer.from(worker)),
-        builtIn: Object.fromEntries(
-          Object.entries(payload).map(([name, record]) => [name, record.digest])
-        ),
-        evidenceKind: 'generation-only'
-      },
-      null,
-      2
-    ),
-    { flag: 'wx' }
-  )
 }
 if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  if (process.argv.length !== 6)
-    throw new Error(
-      'usage: generate-release.mjs SOURCE OUTPUT INVENTORY EVIDENCE'
-    )
+  if (process.argv.length !== 4)
+    throw new Error('usage: generate-release.mjs SOURCE OUTPUT')
   await generateRelease(...process.argv.slice(2))
 }

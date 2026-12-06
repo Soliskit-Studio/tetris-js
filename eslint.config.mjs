@@ -31,7 +31,7 @@ const TYPED_TEST_FILES = [
 ]
 
 export default defineConfig(
-  { ignores: ['node_modules/', 'reports/', '.release-evidence/'] },
+  { ignores: ['node_modules/', 'reports/'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   promiseRecommended,

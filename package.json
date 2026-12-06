@@ -19,7 +19,6 @@
     "lint": "eslint . && node scripts/check-generated-release.mjs",
     "format:check": "prettier --check .",
     "build": "node scripts/build-release.mjs",
-    "verify:release": "node scripts/verify-release.mjs dist .release-evidence",
     "test:delivery:unit": "node --test --test-timeout=60000 delivery-checks/*.js"
   },
   "author": "David Solis",

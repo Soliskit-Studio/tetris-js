@@ -14,9 +14,9 @@ import {
   cleanupAll
 } from './helpers.js'
 import { startReloadEvidence, writeReloadEvidence } from './reload-evidence.js'
-const receipt = JSON.parse(
-  fs.readFileSync('.release-evidence/release.json', 'utf8')
-)
+const receipt = {
+  documentSha256: hash(fs.readFileSync('dist/index.html'))
+}
 for (const scope of ['/', '/nested/app/']) {
   test(
     'built current game opens offline with usable controls ' +

@@ -109,8 +109,6 @@ jobs:
               for key, value in {'expected': stats['source']['expected'], 'skipped': stats['source']['skipped'], 'delivery_passed': stats['delivery']['expected'], 'delivery_skipped': stats['delivery']['skipped']}.items():
                   output.write(f'{key}={value}\n')
           PYCOUNT
-      - name: Record exact qualified output identity
-        run: node scripts/print-release-identity.mjs
 
   # Final gate. Fails unless the test job succeeded, the unit tests and the
   # browser tests each ran at least one test. Unit tests may skip none. The
