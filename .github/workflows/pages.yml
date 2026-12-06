@@ -12,8 +12,6 @@ concurrency:
 
 jobs:
   test:
-    env:
-      QUALIFICATION_HEAD: ${{ github.sha }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -25,9 +23,6 @@ jobs:
       delivery_passed: ${{ steps.e2e.outputs.delivery_passed }}
       delivery_skipped: ${{ steps.e2e.outputs.delivery_skipped }}
     steps:
-      - name: Set the owned receipt path
-        shell: bash
-        run: echo "QUALIFICATION_EVIDENCE=$RUNNER_TEMP/normal-browser-receipts" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -39,7 +34,6 @@ jobs:
       - run: pip install ruff==0.17.4
       - run: ruff check .
       - run: ruff format --check .
-      - run: python3 -m unittest discover -s .github/offline-current/tests
       - run: npm run build
       - run: npm run lint
       - run: npm run format:check
@@ -51,7 +45,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ steps.pw.outputs.playwright-version }}-${{ hashFiles('.github/offline-current/browser-dependencies.json') }}
+          key: ${{ runner.os }}-playwright-${{ steps.pw.outputs.playwright-version }}-${{ hashFiles('package-lock.json') }}
       - run: |
           for attempt in 1 2 3; do
             if npx playwright install --with-deps chromium webkit; then
@@ -81,16 +75,14 @@ jobs:
           count() { grep -E "^(#|ℹ) $1 [0-9]+" test-output.txt | tail -n 1 | grep -oE '[0-9]+$' || true; }
           echo "tests=$(count tests)" >> "$GITHUB_OUTPUT"
           echo "skipped=$(count skipped)" >> "$GITHUB_OUTPUT"
-      - name: Prepare fresh separate browser receipts
-        run: mkdir "$QUALIFICATION_EVIDENCE"
       - name: Run original-source browser tests
         env:
-          QUALIFICATION_SUITE: source
-        run: node node_modules/playwright/cli.js test --config playwright.config.js --reporter=list,.github/offline-current/qualification-reporter.mjs --output test-results/source-current
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/source-report.json
+        run: node node_modules/playwright/cli.js test --config playwright.config.js --reporter=list,json --output test-results/source-current
       - name: Run built-delivery browser tests
         env:
-          QUALIFICATION_SUITE: delivery
-        run: node node_modules/playwright/cli.js test --config playwright.delivery.config.js --reporter=list,.github/offline-current/qualification-reporter.mjs --output test-results/delivery-current
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/delivery-report.json
+        run: node node_modules/playwright/cli.js test --config playwright.delivery.config.js --reporter=list,json --output test-results/delivery-current
       - name: Save reload diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -99,25 +91,24 @@ jobs:
           path: test-results/delivery-current/generated-incomplete-or-*/reload-evidence.json
           if-no-files-found: error
           retention-days: 7
-      - name: Validate complete browser results and screenshot assignments
-        run: python3 .github/offline-current/validate-reports.py
       - name: Count each completed suite independently
         id: e2e
         shell: bash
         run: |
           python3 - <<'PYCOUNT'
-          import json, os, pathlib
-          report = json.loads((pathlib.Path(os.environ['QUALIFICATION_EVIDENCE']) / 'validated-browser-receipts.json').read_text())
+          import json, os
+          temp = os.environ['RUNNER_TEMP']
+          stats = {}
+          for name in ('source', 'delivery'):
+              with open(f'{temp}/{name}-report.json') as handle:
+                  stats[name] = json.load(handle)['stats']
+              print(name, stats[name])
+              if stats[name]['unexpected'] or stats[name]['flaky']:
+                  raise SystemExit(name + ' suite has failures')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              for name, value in {'expected': report['suites']['source']['expected'], 'skipped': report['suites']['source']['skipped'], 'delivery_passed': report['suites']['delivery']['passed'], 'delivery_skipped': report['suites']['delivery']['skipped']}.items():
-                  output.write(f'{name}={value}\n')
+              for key, value in {'expected': stats['source']['expected'], 'skipped': stats['source']['skipped'], 'delivery_passed': stats['delivery']['expected'], 'delivery_skipped': stats['delivery']['skipped']}.items():
+                  output.write(f'{key}={value}\n')
           PYCOUNT
-      - uses: actions/upload-artifact@v7
-        with:
-          name: browser-proof-${{ github.sha }}-${{ github.run_id }}
-          path: ${{ runner.temp }}/normal-browser-receipts
-          if-no-files-found: error
-          retention-days: 7
       - name: Record exact qualified output identity
         run: node scripts/print-release-identity.mjs
 

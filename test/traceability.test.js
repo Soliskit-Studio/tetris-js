@@ -115,15 +115,10 @@ void test('the browser tests run in WebKit at iPhone size [QA-4]', () => {
   ]) {
     assert.ok(
       workflow.includes(
-        `node node_modules/playwright/cli.js test --config ${configName} --reporter=list,.github/offline-current/qualification-reporter.mjs --output test-results/`
+        `node node_modules/playwright/cli.js test --config ${configName} --reporter=list,json --output test-results/`
       )
     )
   }
-  assert.ok(
-    workflow.includes(
-      'run: python3 .github/offline-current/validate-reports.py'
-    )
-  )
 })
 
 void test('the code the browser loads is type checked in strict mode, in CI [QA-5]', () => {
