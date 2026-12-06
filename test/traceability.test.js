@@ -79,19 +79,9 @@ void test('npm test enforces 100% line, branch and function coverage of the game
   }
 })
 
-void test('npm run test:e2e enforces 100% browser coverage of the page script [QA-3]', () => {
-  const pkg = readJson('package.json')
-  assert.ok(
-    jsonString(jsonObject(pkg.scripts)['test:e2e']).endsWith(
-      '&& node scripts/browser-coverage.js'
-    )
-  )
-  const script = fs.readFileSync(
-    path.join(root, 'scripts/browser-coverage.js'),
-    'utf8'
-  )
-  assert.match(script, /export const THRESHOLD = 100;?\n/)
-  assert.match(script, /\['lines', 'branches', 'functions'\]/)
+void test('npm test enforces 100% coverage of the page script [QA-3]', () => {
+  const script = jsonString(jsonObject(readJson('package.json').scripts).test)
+  assert.ok(script.includes('--test-coverage-include="public/script.js"'))
 })
 
 void test('the browser tests run in WebKit at iPhone size [QA-4]', () => {
@@ -129,7 +119,6 @@ void test('the browser tests run in WebKit at iPhone size [QA-4]', () => {
       )
     )
   }
-  assert.ok(workflow.includes('run: node scripts/browser-coverage.js'))
   assert.ok(
     workflow.includes(
       'run: python3 .github/offline-current/validate-reports.py'

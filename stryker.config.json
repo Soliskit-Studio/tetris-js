@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "command",
   "commandRunner": {
-    "command": "exec node --test --test-isolation=none test/model.test.js test/tetromino.test.js test/factory.test.js test/game.test.js test/gameManager.test.js test/session.test.js test/savedRecord.test.js test/semanticSave.test.js test/safety.test.js test/inputController.test.js"
+    "command": "exec node --test --test-isolation=none test/model.test.js test/tetromino.test.js test/factory.test.js test/game.test.js test/gameManager.test.js test/session.test.js test/savedRecord.test.js test/semanticSave.test.js test/safety.test.js test/inputController.test.js test/scriptPageFaults.test.js"
   },
   "mutate": ["public/game/**/*.js"],
   "ignorePatterns": [

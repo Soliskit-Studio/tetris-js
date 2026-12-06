@@ -99,7 +99,6 @@ jobs:
           path: test-results/delivery-current/generated-incomplete-or-*/reload-evidence.json
           if-no-files-found: error
           retention-days: 7
-      - run: node scripts/browser-coverage.js
       - name: Validate complete browser results and screenshot assignments
         run: python3 .github/offline-current/validate-reports.py
       - name: Count each completed suite independently

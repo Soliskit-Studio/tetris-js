@@ -10,8 +10,8 @@
   },
   "scripts": {
     "start": "node index.js",
-    "test": "node scripts/native-coverage.cjs --test --test-timeout=60000 --experimental-test-coverage --test-coverage-include=\"public/game/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
-    "test:e2e": "playwright test && playwright test --config playwright.delivery.config.js && node scripts/browser-coverage.js",
+    "test": "node --test --test-timeout=60000 --experimental-test-coverage --test-coverage-include=\"public/game/**\" --test-coverage-include=\"public/script.js\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
+    "test:e2e": "playwright test && playwright test --config playwright.delivery.config.js",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.generated-sw.json",
     "typecheck:tests": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.tests.json",
     "test:mutation": "stryker run",
@@ -38,12 +38,10 @@
     "eslint-plugin-prettier": "5.5.7",
     "eslint-plugin-promise": "7.3.0",
     "globals": "17.15.0",
-    "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-report": "^3.0.1",
     "istanbul-reports": "^3.2.0",
     "prettier": "3.10.2",
     "typescript": "^6.0.3",
-    "typescript-eslint": "8.74.0",
-    "v8-to-istanbul": "^9.3.0"
+    "typescript-eslint": "8.74.0"
   }
 }
