@@ -39,8 +39,6 @@ function key(page, code) {
 void test('faults, refused drawings and refused wake locks never stop the page [DSP-3] [DSP-6] [DSP-7] [DSP-8] [SAF-2] [APP-2]', async (t) => {
   // Capture the page's engine through its public surface, the same way the
   // end-to-end witnesses reach it: no test hook ships to players.
-  const captured = /** @type {{ manager?: GameManager }} */ ({})
-  const realHandleAction = GameManager.prototype.handleAction
   const page = createPage(t, {
     randomValue: 0,
     p3: false, // an sRGB screen keeps the piece colors as they are
@@ -51,14 +49,7 @@ void test('faults, refused drawings and refused wake locks never stop the page [
   seeding.handleAction(PlayerAction.newGame)
   seeding.handleAction(PlayerAction.drop)
   seeding.togglePause()
-  /** @this {GameManager} @param {PlayerAction} action */
-  GameManager.prototype.handleAction = function (action) {
-    captured.manager ??= this
-    return realHandleAction.call(this, action)
-  }
-  t.after(() => {
-    GameManager.prototype.handleAction = realHandleAction
-  })
+  const handleActionSpy = t.mock.method(GameManager.prototype, 'handleAction')
   await page.importPage()
   const el = (/** @type {string} */ id) =>
     /** @type {FakeElement} */ (page.elements.get(id))
@@ -94,9 +85,10 @@ void test('faults, refused drawings and refused wake locks never stop the page [
 
   // An operation that fails inside the engine's own guard stops the game
   // safely, and the page explains, even when both reports are refused.
-  const manager = captured.manager
-  assert.ok(manager)
-  GameManager.prototype.handleAction = realHandleAction
+  const firstCall = handleActionSpy.mock.calls[0]
+  assert.ok(firstCall)
+  const manager = /** @type {GameManager} */ (firstCall.this)
+  assert.ok(manager instanceof GameManager)
   page.raf.fails = true
   page.consoleThrows.value = true
   // A refused visibility check fails the refused draw request as well.
@@ -121,13 +113,17 @@ void test('faults, refused drawings and refused wake locks never stop the page [
   manager.guard(() => {
     throw new Error('injected engine failure')
   })
-  if (visibility) Object.defineProperty(page.document, 'visibilityState', visibility)
+  if (visibility)
+    Object.defineProperty(page.document, 'visibilityState', visibility)
   else delete documentRecord.visibilityState
   page.raf.fails = false
   page.consoleThrows.value = false
   page.tick(100) // the refused draw retries once
   page.raf.flush()
-  assert.equal(el('gameOverMessage').textContent, 'The game stopped because of an internal error.')
+  assert.equal(
+    el('gameOverMessage').textContent,
+    'The game stopped because of an internal error.'
+  )
   assert.equal(el('gameOverMessage').classList.contains('engine-fault'), true)
   // A fault without an error reports its reason alone.
   manager.failSafe('bare witness')
@@ -146,7 +142,7 @@ void test('faults, refused drawings and refused wake locks never stop the page [
       failures -= 1
       throw new Error('context lost')
     }
-    return realRoundRect(...args)
+    realRoundRect(...args)
   }
   failures = 1
   key(page, 'KeyD')
@@ -156,7 +152,7 @@ void test('faults, refused drawings and refused wake locks never stop the page [
   key(page, 'KeyA')
   page.raf.flush() // first error of the streak reports
   page.raf.flush() // second error of the streak stays quiet
-  const drawingErrors = console.error.calls.filter((line) =>
+  const drawingErrors = page.consoleErrors.filter((line) =>
     line.includes('Tetris drawing error')
   ).length
   assert.equal(drawingErrors, 2)
@@ -187,16 +183,21 @@ void test('faults, refused drawings and refused wake locks never stop the page [
   page.raf.flush() // play no longer wants a lock
   while (page.pendingWakeLockRequests.length > 0) {
     // Every answer still waiting from earlier play arrives too late.
-    page.pendingWakeLockRequests.shift()?.()
+    const waiting = page.pendingWakeLockRequests.shift()
+    if (waiting) waiting()
   }
   await flushMicro()
-  assert.equal(page.sentinels.every((sentinel) => sentinel.released), true)
+  assert.equal(
+    page.sentinels.every((sentinel) => sentinel.released),
+    true
+  )
   key(page, 'KeyP') // resume: one request pending
   page.raf.flush()
   key(page, 'KeyP') // pause again before the system answers
   page.raf.flush()
   const lateIndex = page.sentinels.length - 1
-  page.pendingWakeLockRequests.shift()?.()
+  const lateAnswer = page.pendingWakeLockRequests.shift()
+  if (lateAnswer) lateAnswer()
   await flushMicro()
   assert.equal(page.sentinels[lateIndex].released, true)
 
@@ -210,10 +211,11 @@ void test('faults, refused drawings and refused wake locks never stop the page [
   const olderIndex = page.sentinels.length - 2
   const newerIndex = page.sentinels.length - 1
   const newerAnswer = page.pendingWakeLockRequests.splice(1, 1)[0]
-  newerAnswer?.() // the newer answer arrives first and is kept
+  newerAnswer() // the newer answer arrives first and is kept
   await flushMicro()
   assert.equal(page.sentinels[newerIndex].released, false)
-  page.pendingWakeLockRequests.shift()?.() // the older answer arrives
+  const olderAnswer = page.pendingWakeLockRequests.shift()
+  if (olderAnswer) olderAnswer() // the older answer arrives
   await flushMicro()
   assert.equal(page.sentinels[olderIndex].released, true)
 

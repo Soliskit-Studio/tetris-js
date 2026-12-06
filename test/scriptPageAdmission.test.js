@@ -22,6 +22,7 @@ async function untilAdmission(page, state) {
 void test('tab lock refusal, failure and retry lead to admission [APP-7]', async (t) => {
   const page = createPage(t, {
     consoleThrows: true, // refused reports must not change admission
+    serviceWorker: 'refused', // a refused offline cache never stops the game
     locks: [
       { mode: 'reject' }, // the lock request itself fails
       { mode: 'throw' }, // asking throws before a request exists

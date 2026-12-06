@@ -121,19 +121,62 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   page.raf.flush()
 
   // Touch tap on the hold box holds; its compatibility click is ignored.
-  fire(held, new FakePointerEvent('pointerdown', { pointerId: 7, pointerType: 'touch', clientX: 10, clientY: 10 }))
-  fire(held, new FakePointerEvent('pointerdown', { pointerId: 8, pointerType: 'touch', clientX: 10, clientY: 10 })) // second finger ignored
+  fire(
+    held,
+    new FakePointerEvent('pointerdown', {
+      pointerId: 7,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10
+    })
+  )
+  fire(
+    held,
+    new FakePointerEvent('pointerdown', {
+      pointerId: 8,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10
+    })
+  ) // second finger ignored
   page.fireWindow('pointerup', { pointerId: 7, clientX: 10, clientY: 10 })
-  fire(held, new FakePointerEvent('click', { pointerId: 7, pointerType: 'touch' })) // suppressed
+  fire(
+    held,
+    new FakePointerEvent('click', { pointerId: 7, pointerType: 'touch' })
+  ) // suppressed
   held.click() // a plain click still activates
   // A drag past the wobble allowance is not a tap.
-  fire(held, new FakePointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', clientX: 10, clientY: 10 }))
+  fire(
+    held,
+    new FakePointerEvent('pointerdown', {
+      pointerId: 9,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10
+    })
+  )
   page.fireWindow('pointermove', { pointerId: 9, clientX: 40, clientY: 10 })
   page.fireWindow('pointerup', { pointerId: 9, clientX: 40, clientY: 10 })
   // A tap outside the box does nothing, and a cancelled touch is forgotten.
-  fire(held, new FakePointerEvent('pointerdown', { pointerId: 10, pointerType: 'touch', clientX: 10, clientY: 10 }))
+  fire(
+    held,
+    new FakePointerEvent('pointerdown', {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10
+    })
+  )
   page.fireWindow('pointerup', { pointerId: 10, clientX: 500, clientY: 500 })
-  fire(held, new FakePointerEvent('pointerdown', { pointerId: 11, pointerType: 'touch', clientX: 10, clientY: 10 }))
+  fire(
+    held,
+    new FakePointerEvent('pointerdown', {
+      pointerId: 11,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10
+    })
+  )
   page.fireWindow('pointercancel', { pointerId: 11 })
   page.fireWindow('pointerup', { pointerId: 11, clientX: 10, clientY: 10 })
   page.raf.flush()
@@ -250,7 +293,15 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
 
   // The confirmed New Game is playing; the pause button tap pauses it.
   const playPause = el('playPauseButton')
-  fire(playPause, new FakePointerEvent('pointerdown', { pointerId: 20, pointerType: 'touch', clientX: 10, clientY: 10 }))
+  fire(
+    playPause,
+    new FakePointerEvent('pointerdown', {
+      pointerId: 20,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10
+    })
+  )
   page.fireWindow('pointerup', { pointerId: 20, clientX: 10, clientY: 10 })
   page.raf.flush()
   assert.equal(el('playPauseButton').getAttribute('aria-label'), 'Resume')
@@ -317,12 +368,13 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   page.viewport.scale = 2
   fire(page.viewport, pageEvent('resize'))
   assert.equal(page.document.documentElement.classList.contains('zoomed'), true)
-  const zoomedGesture = pageEvent('gesturestart')
   page.fireDocument('gesturestart')
-  void zoomedGesture
   page.viewport.scale = 1
   fire(page.viewport, pageEvent('resize'))
-  assert.equal(page.document.documentElement.classList.contains('zoomed'), false)
+  assert.equal(
+    page.document.documentElement.classList.contains('zoomed'),
+    false
+  )
 
   // Hiding the page pauses; showing it asks for a frame.
   page.document.visibilityState = 'hidden'
@@ -338,7 +390,8 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
 
   // The system taking the wake lock back asks for it again.
   assert.ok(page.pendingWakeLockRequests.length > 0)
-  page.pendingWakeLockRequests.shift()?.()
+  const heldAnswer = page.pendingWakeLockRequests.shift()
+  if (heldAnswer) heldAnswer()
   await Promise.resolve() // the lock resolution lands on a microtask
   await Promise.resolve()
   const sentinel = page.sentinels[0]

@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node index.js",
-    "test": "node --test --test-timeout=60000 --experimental-test-coverage --test-coverage-include=\"public/game/**\" --test-coverage-include=\"public/script.js\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
+    "test": "node --no-lazy --test --test-timeout=60000 --experimental-test-coverage --test-coverage-include=\"public/game/**\" --test-coverage-include=\"public/script.js\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
     "test:e2e": "playwright test && playwright test --config playwright.delivery.config.js",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.generated-sw.json",
     "typecheck:tests": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.tests.json",

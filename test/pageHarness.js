@@ -7,7 +7,7 @@
  * @typedef {{ id: string, hidden: boolean, disabled: boolean, textContent: string, innerHTML: string, open: boolean, width: number, height: number, dataset: Record<string, string>, listeners: Map<string, PageListener[]>, attributes: Map<string, string>, classList: { toggle: (name: string, force?: boolean) => void, contains: (name: string) => boolean }, focus: () => void, click: () => void, showModal: () => void, close: () => void, setAttribute: (name: string, value: string) => void, getAttribute: (name: string) => string | undefined, setPointerCapture: (id: number) => void, getBoundingClientRect: () => { left: number, top: number, right: number, bottom: number }, closest: (selector: string) => unknown, getContext: (kind: string, options?: unknown) => unknown, addEventListener: (type: string, listener: PageListener) => void, removeEventListener: (type: string, listener: PageListener) => void, inert: boolean, matchesSelectors: string[] }} FakeElement
  * @typedef {{ inlineSize: number, blockSize: number }} BoxSize
  * @typedef {{ mode: 'admit' | 'blocked' | 'reject' | 'throw' | 'defer' | 'admitThenReject' }} LockStep
- * @typedef {{ locks?: LockStep[], displayFails?: boolean, p3?: boolean, wakeLock?: 'granted' | 'refused' | 'absent', serviceWorker?: boolean, consoleThrows?: boolean, randomValue?: number }} PageOptions
+ * @typedef {{ locks?: LockStep[], displayFails?: boolean, p3?: boolean, wakeLock?: 'granted' | 'refused' | 'absent', serviceWorker?: boolean | 'refused', consoleThrows?: boolean, randomValue?: number }} PageOptions
  */
 
 /** A fake PointerEvent so `event instanceof PointerEvent` works. */
@@ -47,7 +47,9 @@ export function pageEvent(type, init = {}) {
 
 /** @param {string[]} [selectors] */
 function makeClassList(selectors = []) {
-  const names = new Set(selectors.filter((s) => s.startsWith('.')).map((s) => s.slice(1)))
+  const names = new Set(
+    selectors.filter((s) => s.startsWith('.')).map((s) => s.slice(1))
+  )
   return {
     /** @param {string} name @param {boolean} [force] */
     toggle(name, force) {
@@ -64,11 +66,11 @@ function makeClassList(selectors = []) {
 
 /**
  * @param {string} id
- * @param {{ document?: FakeDocument, selectors?: string[], canvasContext?: unknown }} [options]
+ * @param {{ document?: FakeDocument, selectors?: string[], canvasContext?: () => unknown }} [options]
  * @returns {FakeElement}
  */
 function makeElement(id, options = {}) {
-  const listeners = new Map()
+  const listeners = /** @type {Map<string, PageListener[]>} */ (new Map())
   const el = /** @type {FakeElement} */ ({
     id,
     hidden: false,
@@ -111,12 +113,9 @@ function makeElement(id, options = {}) {
     closest(selector) {
       return el.matchesSelectors.includes(selector) ? el : null
     },
-    /** @param {string} kind @param {unknown} [contextOptions] */
-    getContext(kind, contextOptions) {
-      void kind
-      void contextOptions
-      if (typeof options.canvasContext === 'function') return options.canvasContext()
-      return options.canvasContext ?? null
+    getContext() {
+      if (options.canvasContext) return options.canvasContext()
+      return null
     },
     /** @param {string} type @param {PageListener} listener */
     addEventListener(type, listener) {
@@ -127,7 +126,10 @@ function makeElement(id, options = {}) {
     /** @param {string} type @param {PageListener} listener */
     removeEventListener(type, listener) {
       const list = listeners.get(type) ?? []
-      listeners.set(type, list.filter((l) => l !== listener))
+      listeners.set(
+        type,
+        list.filter((l) => l !== listener)
+      )
     }
   })
   return el
@@ -147,12 +149,9 @@ export function fire(target, event) {
  */
 export function makeContext2d(calls = {}, colorSpace = 'display-p3') {
   /** @param {string} name */
-  const record =
-    (name) =>
-    (/** @type {unknown[]} */ ...args) => {
-      calls[name] = true
-      void args
-    }
+  const record = (name) => () => {
+    calls[name] = true
+  }
   return {
     calls,
     fillStyle: '',
@@ -192,12 +191,11 @@ export function createPage(t, options = {}) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
   if (options.randomValue !== undefined)
     t.mock.method(Math, 'random', () => options.randomValue)
-  const realError = console.error
+  const consoleErrors = /** @type {string[]} */ ([])
   t.mock.method(console, 'error', (/** @type {unknown[]} */ ...args) => {
-    console.error.calls.push(args.map(String).join(' '))
+    consoleErrors.push(args.map(String).join(' '))
     if (consoleThrows.value) throw new Error('report refused')
   })
-  console.error.calls = /** @type {string[]} */ ([])
 
   /** @type {Map<string, PageListener[]>} */
   const globalListeners = new Map()
@@ -212,12 +210,20 @@ export function createPage(t, options = {}) {
     /** @param {string} type @param {PageListener} listener */
     removeEventListener(type, listener) {
       const list = globalListeners.get(type) ?? []
-      globalListeners.set(type, list.filter((l) => l !== listener))
+      globalListeners.set(
+        type,
+        list.filter((l) => l !== listener)
+      )
     }
   }
 
-  const contexts = /** @type {Map<FakeElement, ReturnType<typeof makeContext2d>>} */ (new Map())
-  const documentListeners = /** @type {Map<string, PageListener[]>} */ (new Map())
+  const contexts =
+    /** @type {Map<FakeElement, ReturnType<typeof makeContext2d>>} */ (
+      new Map()
+    )
+  const documentListeners = /** @type {Map<string, PageListener[]>} */ (
+    new Map()
+  )
 
   /** @type {FakeDocument} */
   const document = {
@@ -304,11 +310,10 @@ export function createPage(t, options = {}) {
      * @param {(lock: unknown) => unknown} callback
      */
     request(name, lockOptions, callback) {
-      void name
-      void lockOptions
       const step = lockSteps[Math.min(lockIndex++, lockSteps.length - 1)]
       if (step.mode === 'throw') throw new Error('locks unavailable')
-      if (step.mode === 'reject') return Promise.reject(new Error('lock refused'))
+      if (step.mode === 'reject')
+        return Promise.reject(new Error('lock refused'))
       if (step.mode === 'defer') {
         return new Promise((resolve) => {
           deferredLocks.push(() => {
@@ -317,11 +322,10 @@ export function createPage(t, options = {}) {
           })
         })
       }
-      const result = callback(step.mode === 'blocked' ? null : {})
+      callback(step.mode === 'blocked' ? null : {})
       if (step.mode === 'admitThenReject') {
         return Promise.reject(new Error('late refusal'))
       }
-      void result
       return new Promise(() => {})
     }
   }
@@ -332,10 +336,9 @@ export function createPage(t, options = {}) {
   const pendingWakeLockRequests = []
   const wakeLockMode = { value: options.wakeLock ?? 'granted' }
   const wakeLock = {
-    /** @param {string} kind */
-    request(kind) {
-      void kind
-      if (wakeLockMode.value === 'refused') return Promise.reject(new Error('no wakelock'))
+    request() {
+      if (wakeLockMode.value === 'refused')
+        return Promise.reject(new Error('no wakelock'))
       return new Promise((resolve) => {
         const sentinel = {
           released: false,
@@ -350,7 +353,9 @@ export function createPage(t, options = {}) {
           }
         }
         sentinels.push(sentinel)
-        pendingWakeLockRequests.push(() => resolve(sentinel))
+        pendingWakeLockRequests.push(() => {
+          resolve(sentinel)
+        })
       })
     }
   }
@@ -360,11 +365,13 @@ export function createPage(t, options = {}) {
     locks,
     getGamepads: () => [],
     ...(wakeLockMode.value !== 'absent' ? { wakeLock } : {}),
-    ...(options.serviceWorker ?? true
+    ...((options.serviceWorker ?? true)
       ? {
           serviceWorker: {
             /** @param {string} script */
             register(script) {
+              if (options.serviceWorker === 'refused')
+                return Promise.reject(new Error('registration refused'))
               serviceWorkerRegistrations.push(script)
               return Promise.resolve()
             }
@@ -396,10 +403,7 @@ export function createPage(t, options = {}) {
     constructor(callback) {
       resizeCallbacks.push(callback)
     }
-    /** @param {FakeElement} target */
-    observe(target) {
-      void target
-    }
+    observe() {}
     disconnect() {}
   }
 
@@ -464,7 +468,6 @@ export function createPage(t, options = {}) {
   defineGlobal('matchMedia', () => ({
     /** @param {string} type @param {() => void} listener */
     addEventListener: (type, listener) => {
-      void type
       mediaChangeCallbacks.push(listener)
     }
   }))
@@ -481,6 +484,7 @@ export function createPage(t, options = {}) {
     mainElement,
     location,
     raf,
+    consoleErrors,
     sentinels,
     pendingWakeLockRequests,
     wakeLockMode,
@@ -488,17 +492,23 @@ export function createPage(t, options = {}) {
     consoleThrows,
     displayFails,
     /** @param {number} ms */
-    tick: (ms) => t.mock.timers.tick(ms),
+    tick: (ms) => {
+      t.mock.timers.tick(ms)
+    },
     /**
      * @param {string} type
      * @param {Record<string, unknown>} [init]
      */
-    fireWindow: (type, init = {}) => fire(windowTarget, pageEvent(type, init)),
+    fireWindow: (type, init = {}) => {
+      fire(windowTarget, pageEvent(type, init))
+    },
     /**
      * @param {string} type
      * @param {Record<string, unknown>} [init]
      */
-    fireDocument: (type, init = {}) => fire(document, pageEvent(type, init)),
+    fireDocument: (type, init = {}) => {
+      fire(document, pageEvent(type, init))
+    },
     /**
      * @param {FakeElement} canvasEl
      * @param {number} inlineSize
@@ -506,7 +516,9 @@ export function createPage(t, options = {}) {
      */
     resize(canvasEl, inlineSize, blockSize) {
       for (const callback of resizeCallbacks) {
-        callback([{ target: canvasEl, contentBoxSize: [{ inlineSize, blockSize }] }])
+        callback([
+          { target: canvasEl, contentBoxSize: [{ inlineSize, blockSize }] }
+        ])
       }
     },
     mediaChange() {
