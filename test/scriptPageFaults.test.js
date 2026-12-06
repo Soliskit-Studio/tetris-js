@@ -55,6 +55,7 @@ void test('faults, refused drawings and refused wake locks never stop the page [
     /** @type {FakeElement} */ (page.elements.get(id))
   const board = el('tetris')
   const context = page.contexts.get(board)
+  assert.ok(context)
 
   // No service worker: nothing registered, game still ready.
   assert.deepEqual(page.serviceWorkerRegistrations, [])
@@ -136,7 +137,9 @@ void test('faults, refused drawings and refused wake locks never stop the page [
 
   // A drawing error is reported once per streak and the next frames retry.
   let failures = 0
-  const realRoundRect = context.roundRect
+  const realRoundRect = /** @type {(...args: unknown[]) => void} */ (
+    context.roundRect
+  )
   context.roundRect = (/** @type {unknown[]} */ ...args) => {
     if (failures > 0) {
       failures -= 1
@@ -229,7 +232,7 @@ void test('faults, refused drawings and refused wake locks never stop the page [
 
   // A browser without wake locks plays on.
   const navigatorGlobal = /** @type {Record<string, unknown>} */ (
-    globalThis.navigator
+    /** @type {unknown} */ (globalThis.navigator)
   )
   delete navigatorGlobal.wakeLock
   key(page, 'KeyP') // pause

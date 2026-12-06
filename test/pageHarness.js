@@ -2,7 +2,7 @@
 // node --test also loads this file, which has no tests.
 
 /**
- * @typedef {{ type: string, preventDefault: () => void, stopPropagation: () => void, prevented: boolean } & Record<string, unknown>} PageEvent
+ * @typedef {{ type: string, preventDefault: () => void, stopPropagation: () => void, prevented: boolean }} PageEvent
  * @typedef {(event: PageEvent) => void} PageListener
  * @typedef {{ id: string, hidden: boolean, disabled: boolean, textContent: string, innerHTML: string, open: boolean, width: number, height: number, dataset: Record<string, string>, listeners: Map<string, PageListener[]>, attributes: Map<string, string>, classList: { toggle: (name: string, force?: boolean) => void, contains: (name: string) => boolean }, focus: () => void, click: () => void, showModal: () => void, close: () => void, setAttribute: (name: string, value: string) => void, getAttribute: (name: string) => string | undefined, setPointerCapture: (id: number) => void, getBoundingClientRect: () => { left: number, top: number, right: number, bottom: number }, closest: (selector: string) => unknown, getContext: (kind: string, options?: unknown) => unknown, addEventListener: (type: string, listener: PageListener) => void, removeEventListener: (type: string, listener: PageListener) => void, inert: boolean, matchesSelectors: string[] }} FakeElement
  * @typedef {{ inlineSize: number, blockSize: number }} BoxSize
@@ -305,11 +305,13 @@ export function createPage(t, options = {}) {
   const deferredLocks = []
   const locks = {
     /**
-     * @param {string} name
-     * @param {unknown} lockOptions
-     * @param {(lock: unknown) => unknown} callback
+     * @param {unknown[]} lockArgs The name, options and callback, in
+     *   order; the fake only needs the callback.
      */
-    request(name, lockOptions, callback) {
+    request(...lockArgs) {
+      const callback = /** @type {(lock: unknown) => unknown} */ (
+        lockArgs[lockArgs.length - 1]
+      )
       const step = lockSteps[Math.min(lockIndex++, lockSteps.length - 1)]
       if (step.mode === 'throw') throw new Error('locks unavailable')
       if (step.mode === 'reject')
@@ -332,7 +334,7 @@ export function createPage(t, options = {}) {
 
   /** @type {{ release: () => Promise<void>, released: boolean, listeners: Map<string, PageListener[]> }[]} */
   const sentinels = []
-  /** @type {((sentinel: unknown) => void)[]} */
+  /** @type {(() => void)[]} */
   const pendingWakeLockRequests = []
   const wakeLockMode = { value: options.wakeLock ?? 'granted' }
   const wakeLock = {
@@ -466,9 +468,9 @@ export function createPage(t, options = {}) {
   defineGlobal('ResizeObserver', FakeResizeObserver)
   defineGlobal('requestAnimationFrame', raf.request)
   defineGlobal('matchMedia', () => ({
-    /** @param {string} type @param {() => void} listener */
-    addEventListener: (type, listener) => {
-      mediaChangeCallbacks.push(listener)
+    /** @param {unknown[]} mediaArgs The query, listener and any options. */
+    addEventListener: (...mediaArgs) => {
+      mediaChangeCallbacks.push(/** @type {() => void} */ (mediaArgs[1]))
     }
   }))
 

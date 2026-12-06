@@ -534,7 +534,7 @@ function drawSafely(draw) {
 // action and timer, and the page asks after storage changes and drawing
 // errors. In between the page sleeps instead of waking up every frame.
 let drawRequested = false
-/** @type {number | undefined} */
+/** @type {ReturnType<typeof setTimeout> | undefined} */
 let drawRetryTimer
 
 function cancelDrawRetry() {

@@ -61,8 +61,11 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   const el = (/** @type {string} */ id) =>
     /** @type {FakeElement} */ (page.elements.get(id))
   const board = el('tetris')
-  const contextCalls = (/** @type {FakeElement} */ target) =>
-    /** @type {Record<string, boolean>} */ (page.contexts.get(target).calls)
+  const contextCalls = (/** @type {FakeElement} */ target) => {
+    const found = page.contexts.get(target)
+    assert.ok(found)
+    return /** @type {Record<string, boolean>} */ (found.calls)
+  }
 
   // Admission completed and the controls are exposed.
   assert.equal(page.document.documentElement.dataset.tabAdmission, 'ready')
@@ -92,7 +95,9 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   const boardCalls = contextCalls(board)
   assert.ok(boardCalls.roundRect)
   assert.ok(boardCalls.stroke) // ghost blocks
-  const p3Fill = page.contexts.get(board).fillStyle
+  const boardContext = page.contexts.get(board)
+  assert.ok(boardContext)
+  const p3Fill = boardContext.fillStyle
   assert.match(p3Fill, /^color\(display-p3 /)
 
   // Drive the piece with keys: move, rotate both ways, hold, soft drop.
@@ -266,7 +271,7 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
     axes: [0, 0]
   }
   const navigatorWithPad = /** @type {Record<string, unknown>} */ (
-    globalThis.navigator
+    /** @type {unknown} */ (globalThis.navigator)
   )
   navigatorWithPad.getGamepads = () => [pad]
   page.fireWindow('gamepadconnected')
