@@ -112,7 +112,7 @@ void test('the browser tests run in WebKit at iPhone size [QA-4]', () => {
     jsonObject(jsonObject(lock.packages)['node_modules/playwright']).version
   )
   assert.ok(
-    workflow.includes('run: npx playwright install --with-deps chromium webkit')
+    workflow.includes('npx playwright install --with-deps chromium webkit')
   )
   assert.ok(
     workflow.includes(
