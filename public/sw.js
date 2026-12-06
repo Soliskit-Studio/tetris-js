@@ -35,7 +35,16 @@ const APP_SHELL = [
   'game/position.js',
   'game/session.js',
   'game/tetromino.js',
-  'game/tetrominoFactory.js'
+  'game/tetrominoFactory.js',
+  'game/managerStorage.js',
+  'game/gameLoop.js',
+  'game/lockDelay.js',
+  'page/admission.js',
+  'page/controls.js',
+  'page/dragInput.js',
+  'page/drawing.js',
+  'page/drawScheduler.js',
+  'page/wakeLock.js'
 ]
 
 /**

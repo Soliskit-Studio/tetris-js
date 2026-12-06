@@ -137,7 +137,11 @@ void test('the code the browser loads is type checked in strict mode, in CI [QA-
   ]) {
     assert.equal(jsonObject(config.compilerOptions)[option], true, option)
   }
-  assert.deepEqual(config.include, ['public/game/**/*.js', 'public/script.js'])
+  assert.deepEqual(config.include, [
+    'public/game/**/*.js',
+    'public/page/**/*.js',
+    'public/script.js'
+  ])
   assert.deepEqual(readJson('tsconfig.sw.json').include, ['public/sw.js'])
   const generated = readJson('tsconfig.generated-sw.json')
   assert.equal(jsonString(generated.extends), './tsconfig.sw.json')
