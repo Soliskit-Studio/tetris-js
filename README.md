@@ -90,7 +90,6 @@ delivery-e2e/                Browser tests for the built release
 public/
   index.html                 Page layout
   manifest.webmanifest       App name, icons and display mode for installing
-  sw.js                      Service worker: opens the game from its cache, online or offline, and keeps each page on one whole version
   icons/                     App icons (icon.svg is the source for the PNGs)
   style.css                  Styles
   script.js                  Canvas rendering, touch input and UI wiring
@@ -110,7 +109,7 @@ test/                        Unit tests (node:test): engine, pieces, input, serv
 e2e/                         Browser tests (Playwright): the real page at iPhone and desktop sizes
 playwright.config.js         Browser test setup
 tsconfig.json                Type checking for the game and page script
-tsconfig.sw.json             Type checking for the service worker
+tsconfig.generated-sw.json    Type checking for the generated service worker
 stryker.config.json          Mutation testing setup
 docs/                      Current requirements, evidence and plans
   requirements.md          Every behavior, with an ID that tests trace to
@@ -142,9 +141,9 @@ npm run test:all    # build, then all the tests
 npm run test:mutation  # mutation testing, about 40 minutes
 ```
 
-**Unit tests** use the built-in `node:test` runner. They cover every piece and rotation, wall kicks, the 7 bag, all game rules (movement, gravity, lock delay, line clears, scoring, levels, hold, pause, continue, game over, storage failures) with a fake clock, keyboard and gamepad input with mocked timers, the server, and the page, manifest, service worker and icons.
+**Unit tests** use the built-in `node:test` runner. They cover every piece and rotation, wall kicks, the 7 bag, all game rules (movement, gravity, lock delay, line clears, scoring, levels, hold, pause, continue, game over, storage failures) with a fake clock, keyboard and gamepad input with mocked timers, the server, and the page, manifest and icons.
 
-**Browser tests** use Playwright. They run three times: in WebKit (Safari's engine) and Chromium sized like an iPhone 14 Pro Max with touch, and in Chromium at desktop size. In WebKit, finger drags are driven with the mouse, since the game reads both through the same pointer events, and the checks that need real touch events, and the install check, run in Chromium only. They cover starting, pausing, continuing and ending games, keyboard and touch controls, the layout fitting the screen, drawing, zoom blocking, installing and playing offline. Saved games in `localStorage` set up exact board positions. The first time, install the browsers with `npx playwright install --with-deps chromium webkit`. Playwright's WebKit is close to Safari but is not a real iPhone, so check touch feel on a device too.
+**Browser tests** use Playwright. They run three times: in WebKit (Safari's engine) and Chromium sized like an iPhone 14 Pro Max with touch, and in Chromium at desktop size. In WebKit, finger drags are driven with the mouse, since the game reads both through the same pointer events, and the checks that need real touch events, and the install check, run in Chromium only. They cover starting, pausing, continuing and ending games, keyboard and touch controls, the layout fitting the screen, drawing, zoom blocking, and installing. Saved games in `localStorage` set up exact board positions. The first time, install the browsers with `npx playwright install --with-deps chromium webkit`. Playwright's WebKit is close to Safari but is not a real iPhone, so check touch feel on a device too.
 
 Both suites run on every pull request and before every deploy.
 

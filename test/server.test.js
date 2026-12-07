@@ -53,7 +53,6 @@ void test('the server serves the game and its files with the right types [APP-3]
     ['/style.css', 'text/css'],
     ['/script.js', 'text/javascript'],
     ['/game/gameManager.js', 'text/javascript'],
-    ['/sw.js', 'text/javascript'],
     ['/manifest.webmanifest', 'application/manifest+json'],
     ['/icons/icon-512.png', 'image/png'],
     ['/icons/icon.svg', 'image/svg+xml']

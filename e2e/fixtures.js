@@ -4,8 +4,7 @@ import { test as base, expect } from '@playwright/test'
 
 /**
  * @typedef {import('@playwright/test').PlaywrightTestArgs &
- *   import('@playwright/test').PlaywrightTestOptions &
- *   { waitForGameBootstrap: boolean }} TestFixtures
+ *   import('@playwright/test').PlaywrightTestOptions} TestFixtures
  */
 /**
  * @type {import('@playwright/test').TestType<
@@ -15,12 +14,11 @@ import { test as base, expect } from '@playwright/test'
  * >}
  */
 export const test = base.extend({
-  waitForGameBootstrap: [true, { option: true }],
-  page: async ({ page, waitForGameBootstrap }, use) => {
+  page: async ({ page }, use) => {
     // Load events can precede top-level await resuming. Existing tests must
     // wait for game bootstrap before sending direct keyboard input.
     const ready = async () => {
-      if (waitForGameBootstrap && (await page.locator('main.app').count())) {
+      if (await page.locator('main.app').count()) {
         await page.waitForFunction(() =>
           ['ready', 'blocked', 'error'].includes(
             document.documentElement.dataset.tabAdmission ?? ''

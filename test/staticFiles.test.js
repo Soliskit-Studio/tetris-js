@@ -26,14 +26,6 @@ const html = read('index.html')
 const flatHtml = html.replace(/\s+/g, ' ').replace(/ \/>/g, '>')
 const manifest = parseJsonObject(read('manifest.webmanifest'))
 const manifestIcons = jsonArray(manifest.icons).map((icon) => jsonObject(icon))
-const serviceWorker = read('sw.js')
-const appShell = jsonArray(
-  JSON.parse(
-    present(
-      serviceWorker.match(/const APP_SHELL = (\[[\s\S]*?\]);?/)
-    )[1].replace(/'/g, '"')
-  )
-).map((file) => jsonString(file))
 
 /** @param {string} file */
 function pngSize(file) {
@@ -168,33 +160,6 @@ void test('manifest icons exist, match their declared sizes and include a maskab
   assert.ok(sizes.includes('192x192') && sizes.includes('512x512'))
   assert.ok(manifestIcons.some((icon) => icon.purpose === 'maskable'))
   assert.equal(pngSize('icons/apple-touch-icon.png'), '180x180')
-})
-
-void test('the offline cache lists only files that exist, with relative paths [APP-2] [APP-3]', () => {
-  for (const file of appShell) {
-    assert.ok(!file.startsWith('/'), `${file} must be relative`)
-    if (file !== './') assert.ok(exists(file), `${file} exists`)
-  }
-})
-
-void test('the offline cache includes every file the game needs to start [APP-2]', () => {
-  const gameModules = fs
-    .readdirSync(path.join(publicDir, 'game'))
-    .map((file) => `game/${file}`)
-  const required = [
-    './',
-    'index.html',
-    'style.css',
-    'script.js',
-    'manifest.webmanifest',
-    ...gameModules
-  ]
-  for (const file of required)
-    assert.ok(appShell.includes(file), `${file} is cached for offline play`)
-  for (const icon of manifestIcons) {
-    const src = jsonString(icon.src)
-    assert.ok(appShell.includes(src), `${src} is cached`)
-  }
 })
 
 void test('the service worker is registered with a relative path [APP-2] [APP-3]', () => {

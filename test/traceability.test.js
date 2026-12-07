@@ -137,14 +137,13 @@ void test('the code the browser loads is type checked in strict mode, in CI [QA-
     'public/page/**/*.js',
     'public/script.js'
   ])
-  assert.deepEqual(readJson('tsconfig.sw.json').include, ['public/sw.js'])
   const generated = readJson('tsconfig.generated-sw.json')
-  assert.equal(jsonString(generated.extends), './tsconfig.sw.json')
+  assert.equal(jsonString(generated.extends), './tsconfig.json')
   assert.deepEqual(jsonArray(generated.include).map(jsonString), ['dist/sw.js'])
   const pkg = readJson('package.json')
   assert.equal(
     jsonObject(pkg.scripts).typecheck,
-    'tsc -p tsconfig.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.generated-sw.json'
+    'tsc -p tsconfig.json && tsc -p tsconfig.generated-sw.json'
   )
   assert.match(
     fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8'),
@@ -191,7 +190,7 @@ void test('mutation testing must leave no mutant alive, and runs weekly and on p
     '.github/*',
     'package.json|package-lock.json',
     'stryker.config.json|playwright.config.js|playwright.delivery.config.js',
-    'tsconfig.json|tsconfig.tests.json|tsconfig.sw.json|tsconfig.generated-sw.json',
+    'tsconfig.json|tsconfig.tests.json|tsconfig.generated-sw.json',
     'eslint.config.mjs|.prettierrc.json|.prettierignore|ruff.toml|lefthook.yml|.gitignore'
   ])
     assert.ok(

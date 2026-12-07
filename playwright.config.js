@@ -9,7 +9,9 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: {
-    baseURL: `http://localhost:${String(PORT)}`
+    baseURL: `http://localhost:${String(PORT)}`,
+    // The source page registers sw.js, which only the built release has.
+    serviceWorkers: 'block'
   },
   projects: [
     {
