@@ -54,7 +54,7 @@ QA-4 requires the browser tests to pass in WebKit at iPhone size. This exception
 
 The current test setup sends two fingers at once only through Chromium's DevTools touch input. The desktop project has no touch. The test runs, and must pass, in Chromium at iPhone size.
 
-The exception covers only those two skipped project runs. They are named in `.github/expected-browser-skips.txt`, and the browser skip limit in `.github/workflows/pages.yml` is 30, which fits these two entries. It covers no other test, no other skip and no later test. The seven WebKit skips already on that list are not reviewed or approved here. The wording of QA-1 to QA-6 does not change.
+The exception covers only those two skipped project runs. They are named in `.github/expected-browser-skips.txt`, and the browser skip limit in `.github/workflows/pages.yml` is 29 so that these two entries fit. It covers no other test, no other skip and no later test. The seven WebKit skips already on that list are not reviewed or approved here. The wording of QA-1 to QA-6 does not change.
 
 ## Pieces and board
 
