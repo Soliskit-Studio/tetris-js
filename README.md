@@ -3,7 +3,7 @@
 Play in your browser, with keyboard, controller, or touch controls.
 
 Start a game, clear lines, and keep your best score on the device. The game
-uses plain JavaScript. A small Express server serves its static files.
+uses plain JavaScript. A small Node server (`node:http`, no framework) serves its files.
 
 ## Run Locally
 
@@ -12,14 +12,17 @@ Requires Node.js 26.13.0 and npm 12.2 or newer. Node 26 comes with npm 11, so th
 ```sh
 npm install --global npm@12.2.0
 npm install
+npm run build
 npm start
 ```
+
+`npm start` serves the built `dist` folder, so run `npm run build` first or every page returns 404. The build refuses to run again while `dist` exists, so delete `dist` before rebuilding. Lint and typecheck also read `dist`, so run the build before them on a fresh clone. To serve the source `public` folder for the browser tests, run `node index.js --source-test`.
 
 Then open http://localhost:4000. Set the `PORT` environment variable to use a different port.
 
 ## Deployment
 
-The game is fully static, so the `public` folder is published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main`, after the unit and browser tests pass. To enable it, set **Settings > Pages > Source** to **GitHub Actions**.
+The game is fully static. The build writes the release to `dist` (`scripts/generate-release.mjs`). On every push to `main`, `.github/workflows/pages.yml` runs the unit and browser tests, and after it succeeds `.github/workflows/request-site.yml` asks the separate site repository to publish the qualified commit. This repository has no step that publishes to GitHub Pages itself.
 
 ## Features
 
@@ -80,13 +83,17 @@ Any controller with the standard mapping works through the Gamepad API.
 ## Project Structure
 
 ```
-index.js                     Express server for the public folder
+index.js                     Node server for the built dist folder (public with --source-test)
+scripts/                     Build, release checks and the static file server
+delivery-checks/             Unit tests for the release checks
+delivery-e2e/                Browser tests for the built release
 public/
   index.html                 Page layout
   manifest.webmanifest       App name, icons and display mode for installing
   icons/                     App icons (icon.svg is the source for the PNGs)
   style.css                  Styles
   script.js                  Canvas rendering, touch input and UI wiring
+  page/                      Page helpers: admission, controls, drag input, drawing, wake lock
   game/
     gameManager.js           Game engine: gravity, locking, scoring, save and restore
     gameState.js             Game states, player actions and board helpers
@@ -95,6 +102,9 @@ public/
     position.js              Board position helpers
     session.js               Saving games, and checking saved games before loading them
     inputController.js       Keyboard and gamepad input
+    gameLoop.js              The gravity and timer loop
+    lockDelay.js             Lock delay and its reset rule
+    managerStorage.js        Reading and writing saved games for the engine
 test/                        Unit tests (node:test): engine, pieces, input, server, app files
 e2e/                         Browser tests (Playwright): the real page at iPhone and desktop sizes
 playwright.config.js         Browser test setup
@@ -115,7 +125,7 @@ The game is built the way safety-critical software is:
 
 - **Written requirements.** [REQUIREMENTS.md](docs/requirements.md) lists every behavior with an ID. Each test names the requirements it verifies, and a test fails the build if any requirement is untested or any test is untraced.
 - **Full coverage.** The unit tests run every line, branch and function of the game logic and the page script (`public/script.js`). `npm test` fails below 100%, so untested code cannot be added. Code that can never run is removed instead of left untested.
-- **Type checking.** TypeScript's strictest checks run over everything the browser loads, with the types written as comments in the JavaScript, so there is no build step. `npm run typecheck` catches misspelled properties, wrong argument types and values that might be missing before any code runs.
+- **Type checking.** TypeScript's strictest checks run over everything the browser loads, with the types written as comments in the JavaScript, so the page script needs no build step. `npm run typecheck` catches misspelled properties, wrong argument types and values that might be missing before any code runs.
 - **Mutation testing.** Stryker makes about a thousand small wrong changes to the game logic, one at a time (turning `<` into `<=`, deleting a line, flipping a condition), and runs the tests against each. Every one must make a test fail. Coverage shows the tests run every line; this shows they would notice if a line were wrong. The full run takes about 40 minutes. It runs weekly and on demand (`npm run test:mutation`, report in `reports/mutation/index.html`), and on every pull request that changes the game logic or its tests: a change to the game logic alone mutates just the changed files, and a change to the tests runs the full suite.
 - **Untrusted saves.** Saved games are checked field by field before loading, and pieces are rebuilt from the built-in shapes. A corrupted or edited save is refused whole.
 - **Fault containment.** Every action and timer runs inside a guard. If anything throws, or the game's invariants break (board size, piece overlap, score, timers), the game stops safely at game over, reports the fault and keeps the last good save. Drawing and gamepad loops recover from errors on the next frame. Blocked or full storage never stops play.
@@ -125,13 +135,13 @@ The game is built the way safety-critical software is:
 
 ```sh
 npm run typecheck   # type checks, a few seconds
-npm test            # unit tests, about a second
+npm test            # unit tests, about half a minute
 npm run test:e2e    # browser tests
-npm run test:all    # all three
+npm run test:all    # build, then all the tests
 npm run test:mutation  # mutation testing, about 40 minutes
 ```
 
-**Unit tests** use the built-in `node:test` runner. They cover every piece and rotation, wall kicks, the 7 bag, all game rules (movement, gravity, lock delay, line clears, scoring, levels, hold, pause, continue, game over, storage failures) with a fake clock, keyboard and gamepad input with mocked timers, the Express server, and the page, manifest and icons.
+**Unit tests** use the built-in `node:test` runner. They cover every piece and rotation, wall kicks, the 7 bag, all game rules (movement, gravity, lock delay, line clears, scoring, levels, hold, pause, continue, game over, storage failures) with a fake clock, keyboard and gamepad input with mocked timers, the server, and the page, manifest and icons.
 
 **Browser tests** use Playwright. They run three times: in WebKit (Safari's engine) and Chromium sized like an iPhone 14 Pro Max with touch, and in Chromium at desktop size. In WebKit, finger drags are driven with the mouse, since the game reads both through the same pointer events, and the checks that need real touch events, and the install check, run in Chromium only. They cover starting, pausing, continuing and ending games, keyboard and touch controls, the layout fitting the screen, drawing, zoom blocking, and installing. Saved games in `localStorage` set up exact board positions. The first time, install the browsers with `npx playwright install --with-deps chromium webkit`. Playwright's WebKit is close to Safari but is not a real iPhone, so check touch feel on a device too.
 
