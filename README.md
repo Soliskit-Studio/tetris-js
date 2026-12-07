@@ -54,7 +54,7 @@ The game is fully static. The build writes the release to `dist` (`scripts/gener
 | New game                | Enter                        |
 | Continue saved game     | C                            |
 
-Holding a move key repeats the move (167ms delay, then every 33ms). Holding soft drop drops a row at once, then every 50ms. On the pause screen, New Game asks first with Cancel selected, so pressing Enter twice keeps the game. The hold box can also be reached with Tab, then pressed with Enter or Space. In Safari, Tab only reaches buttons when **Press Tab to highlight each item** is turned on in Safari's settings; otherwise use Option-Tab.
+Holding a move key repeats the move (167ms delay, then every 33ms). Holding soft drop drops a row at once, then every 50ms. On the pause screen, New Game asks first with Cancel selected, so pressing Enter twice keeps the game. The hold box can also be reached with Tab, then pressed with Enter or Space.
 
 ### Gamepad
 
