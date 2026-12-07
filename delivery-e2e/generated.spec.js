@@ -389,7 +389,15 @@ for (const scope of ['/', '/nested/app/']) {
       scope +
       ' [APP-2] [APP-6]',
     async ({ page }) => {
-      const host = await serverFor(path.resolve('public'), scope)
+      // The source tree no longer has a worker. The page and worker a browser
+      // may still hold from the old source release come from the fixture.
+      const legacy = fs.mkdtempSync(path.join(os.tmpdir(), 'tetris-legacy-'))
+      fs.cpSync('public', legacy, { recursive: true })
+      fs.copyFileSync(
+        path.resolve('delivery-e2e/legacy-source-sw.txt'),
+        path.join(legacy, 'sw.js')
+      )
+      const host = await serverFor(legacy, scope)
       let primary
       try {
         await ready(page, host.base)
@@ -433,6 +441,7 @@ for (const scope of ['/', '/nested/app/']) {
         primary = error
       } finally {
         await cleanupAll([host], primary)
+        fs.rmSync(legacy, { recursive: true, force: true })
       }
     }
   )
