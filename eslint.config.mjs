@@ -53,23 +53,6 @@ export default defineConfig(
     }
   },
   {
-    // public/sw.js is only in the non-standard tsconfig.sw.json, which the
-    // project service does not discover; it needs the same explicit project
-    // treatment as any non-standard tsconfig.
-    files: ['public/sw.js'],
-    extends: [
-      ...tseslint.configs.recommendedTypeChecked,
-      ...tseslint.configs.strictTypeChecked
-    ].map((config) => ({ ...config, files: ['public/sw.js'] })),
-    languageOptions: {
-      globals: { ...globals.browser },
-      parserOptions: {
-        project: ['./tsconfig.sw.json'],
-        tsconfigRootDir: import.meta.dirname
-      }
-    }
-  },
-  {
     // JS files no tsconfig covers get untyped rules only. Scoped by directory
     // on purpose: a broad '**/*.js' block here would override the typed
     // blocks above, because in flat config later blocks win.

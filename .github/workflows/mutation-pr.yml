@@ -101,7 +101,7 @@ jobs:
               .github/*) verdict=full ;;
               package.json|package-lock.json) verdict=full ;;
               stryker.config.json|playwright.config.js|playwright.delivery.config.js) verdict=full ;;
-              tsconfig.json|tsconfig.tests.json|tsconfig.sw.json|tsconfig.generated-sw.json) verdict=full ;;
+              tsconfig.json|tsconfig.tests.json|tsconfig.generated-sw.json) verdict=full ;;
               eslint.config.mjs|.prettierrc.json|.prettierignore|ruff.toml|lefthook.yml|.gitignore) verdict=full ;;
               *) echo "$1" >> "$RUNNER_TEMP/unmatched.list" ;;
             esac

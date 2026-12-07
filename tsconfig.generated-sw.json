@@ -1,4 +1,7 @@
 {
-  "extends": "./tsconfig.sw.json",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2025", "WebWorker"]
+  },
   "include": ["dist/sw.js"]
 }
