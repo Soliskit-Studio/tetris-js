@@ -53,4 +53,3 @@ jobs:
                   pathlib.Path(destination).write_bytes(response.read())
           PY
           python3 run_check.py
-

@@ -140,7 +140,7 @@ Both suites run on every pull request and before every deploy.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE.md)
 
 ## Contributing
 
