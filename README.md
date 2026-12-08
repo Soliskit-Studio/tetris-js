@@ -147,6 +147,8 @@ npm run test:mutation  # mutation testing, about 40 minutes
 
 Both suites run on every pull request and before every deploy.
 
+**Known dependency report.** `npm audit` reports 2 moderate issues in `minimatch`, pulled in by Stryker. Both are in development tooling only and cannot be fixed until Stryker updates it. They are accepted until then.
+
 ## License
 
 [MIT](LICENSE.md)
