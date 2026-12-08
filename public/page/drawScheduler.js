@@ -20,6 +20,7 @@
  * @param {() => boolean} deps.showsPieces
  * @param {() => void} deps.syncControls
  * @param {() => boolean} deps.isEngineFault
+ * @param {(kind: "drawing") => void} deps.showProblem
  */
 export function createDrawScheduler({
   gameManager,
@@ -31,7 +32,8 @@ export function createDrawScheduler({
   drawPreview,
   showsPieces,
   syncControls,
-  isEngineFault
+  isEngineFault,
+  showProblem
 }) {
   let lastSnapshot = ''
 
@@ -118,6 +120,8 @@ export function createDrawScheduler({
       drawnBoard = {}
       drawnPreviews.clear()
       lastSnapshot = ''
+      // The player is told first, so a refused console report cannot hide it.
+      if (!renderErrorReported) showProblem('drawing')
       if (!renderErrorReported)
         console.error('Tetris drawing error, retrying next frame:', error)
       renderErrorReported = true

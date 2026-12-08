@@ -642,7 +642,11 @@ void test('a fresh pad down after a neutral pause works before any neutral poll 
 void test('a direction used in the New Game question cannot move the new piece through keyboard release [INP-4]', (t) => {
   const { key, tick } = setup(t)
   const { game } = newGame({ factory: fixedFactory(PieceColors.cyan) })
-  const controller = new InputController(game, { move() {}, press() {} })
+  const controller = new InputController(
+    game,
+    { move() {}, press() {} },
+    () => {}
+  )
   game.togglePause()
   controller.releaseForPause() // The page releases input on Pause.
   game.handleAction(PlayerAction.newGame)
@@ -785,7 +789,7 @@ void test('disconnect with no remaining controller forgets old pad holds and all
 })
 
 void test('a failed disconnect read reports the refusal and keeps known holds inactive [SAF-5] [INP-4]', (t) => {
-  const { manager, controller, fire, pads, tick } = setup(t)
+  const { manager, controller, fire, pads, tick, problems } = setup(t)
   pads[0] = gamepad({ pressed: ['a', 'down'], x: -1 })
   controller.pollGamepads()
   const read = Reflect.get(navigator, 'getGamepads')
@@ -801,6 +805,7 @@ void test('a failed disconnect read reports the refusal and keeps known holds in
     'Tetris gamepad error:',
     refused
   ])
+  assert.deepEqual(problems, ['controller'], 'the player is told [U2]')
   manager.actions = []
   tick(500)
   Reflect.set(navigator, 'getGamepads', read)
@@ -957,7 +962,11 @@ for (const [name, held, opposite] of rows1816) {
 void test('blur cannot move the real falling piece again before stick rest [INP-2]', (t) => {
   const { fire, pads, tick } = setup(t)
   const { game } = newGame({ factory: fixedFactory(PieceColors.cyan) })
-  const controller = new InputController(game, { move() {}, press() {} })
+  const controller = new InputController(
+    game,
+    { move() {}, press() {} },
+    () => {}
+  )
   pads[0] = gamepad({ x: 1 })
   controller.pollGamepads()
   fire('blur')
@@ -1052,7 +1061,11 @@ void test('blur requires both horizontal and down controls at rest before gamepl
 void test('blur cannot soft drop the real falling piece before down returns to rest [INP-2]', (t) => {
   const { fire, pads, tick } = setup(t)
   const { game } = newGame({ factory: fixedFactory(PieceColors.cyan) })
-  const controller = new InputController(game, { move() {}, press() {} })
+  const controller = new InputController(
+    game,
+    { move() {}, press() {} },
+    () => {}
+  )
   pads[0] = gamepad({ y: 1 })
   controller.pollGamepads()
   tick(50)

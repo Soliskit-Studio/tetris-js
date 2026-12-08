@@ -79,6 +79,7 @@ const highScoreLabel = element('highScore')
 const menuControls = element('menuControls')
 const gameOverMessage = element('gameOverMessage')
 const announcer = element('announcer')
+const problemNotice = element('problemNotice')
 const newGameDialog = /** @type {HTMLDialogElement} */ (
   element('newGameDialog')
 )
@@ -86,6 +87,23 @@ const continueButton = element('continueGameButton')
 const keyHint = element('keyHint')
 const playPauseButton = element('playPauseButton')
 const canvases = [boardCanvas, heldCanvas, ...nextCanvases]
+
+// U2: a drawing or controller error shows the player a small notice that
+// does not interrupt play. Each kind of problem is named once, then kept.
+const problemTexts = {
+  drawing: 'Drawing had a problem.',
+  controller: 'Controller input had a problem.'
+}
+/** @type {Set<keyof typeof problemTexts>} */
+const shownProblems = new Set()
+/** @param {keyof typeof problemTexts} kind */
+function showProblem(kind) {
+  shownProblems.add(kind)
+  problemNotice.textContent = [...shownProblems]
+    .map((shown) => problemTexts[shown])
+    .join(' ')
+  problemNotice.hidden = false
+}
 
 // Each canvas gets its context as soon as the page starts. The first request
 // fixes a canvas's color space, so nothing else can get in first and make it
@@ -177,7 +195,8 @@ const {
   drawPreview,
   showsPieces,
   syncControls,
-  isEngineFault
+  isEngineFault,
+  showProblem
 })
 const { drag, resetDragState, activateOnTap } = createDragInput({
   gameManager,
@@ -279,18 +298,24 @@ const questionButtons = [cancelNewGameButton, confirmNewGameButton]
 // The selected button is the focused one, so Tab and clicks stay in step with
 // a controller and the arrow keys, which move the focus; A presses it, as
 // Enter does. With none selected, a move selects Cancel, the safe answer.
-const inputController = new InputController(gameManager, {
-  move: (step) => {
-    const index = questionButtons.findIndex(
-      (button) => button === document.activeElement
-    )
-    questionButtons[
-      Math.max(0, Math.min(questionButtons.length - 1, index + step))
-    ].focus()
+const inputController = new InputController(
+  gameManager,
+  {
+    move: (step) => {
+      const index = questionButtons.findIndex(
+        (button) => button === document.activeElement
+      )
+      questionButtons[
+        Math.max(0, Math.min(questionButtons.length - 1, index + step))
+      ].focus()
+    },
+    press: () =>
+      questionButtons
+        .find((button) => button === document.activeElement)
+        ?.click()
   },
-  press: () =>
-    questionButtons.find((button) => button === document.activeElement)?.click()
-})
+  showProblem
+)
 // Pressing the question or padding does nothing, including leaving the
 // selected answer focused. Buttons and the backdrop keep their defaults.
 newGameDialog.addEventListener('pointerdown', (event) => {

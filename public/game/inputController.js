@@ -79,10 +79,13 @@ export class InputController {
   /**
    * @param {Controllable} gameManager
    * @param {QuestionButtons} questionButtons
+   * @param {(kind: 'controller') => void} showProblem Tells the player that
+   *   controller input had a problem.
    */
-  constructor(gameManager, questionButtons) {
+  constructor(gameManager, questionButtons, showProblem) {
     this.gameManager = gameManager
     this.questionButtons = questionButtons
+    this.showProblem = showProblem
     /** @type {PlayerActionValue | null} The move being auto repeated. */
     this.movement = null
     /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -144,7 +147,7 @@ export class InputController {
       try {
         connected = this.pollGamepads()
       } catch (error) {
-        console.error('Tetris gamepad error:', error)
+        this.reportPadError(error)
       }
       if (connected) requestAnimationFrame(poll)
       else this.polling = false
@@ -554,8 +557,15 @@ export class InputController {
             ? PlayerAction.moveRight
             : null
     } catch (error) {
-      console.error('Tetris gamepad error:', error)
+      this.reportPadError(error)
     }
+  }
+
+  // The player is told first, so a refused console report cannot hide it.
+  /** @param {unknown} error */
+  reportPadError(error) {
+    this.showProblem('controller')
+    console.error('Tetris gamepad error:', error)
   }
 
   releaseAllInput() {
