@@ -153,6 +153,8 @@ export function createDragInput({
       !drag.canceledForResize &&
       !drag.moved &&
       event.type === 'pointerup' &&
+      Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) <=
+        TAP_SLOP_PX &&
       gameManager.currentTetromino === drag.piece
     if (isTap) gameManager.handleAction(PlayerAction.rotate)
     resetDragState()

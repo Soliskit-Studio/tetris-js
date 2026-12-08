@@ -48,11 +48,11 @@ function setup() {
       sizeOf: () => ({ width: 100, height: 200 })
     })
   )
-  /** @param {string} type @param {number} button */
-  const fire = (type, button) => {
+  /** @param {string} type @param {number} button @param {number} [x] */
+  const fire = (type, button, x = 50) => {
     const listener = listeners.get(type)
     assert.ok(listener)
-    listener({ type, pointerId: 1, button, clientX: 50, clientY: 50 })
+    listener({ type, pointerId: 1, button, clientX: x, clientY: 50 })
   }
   return { gameManager, captured, fire }
 }
@@ -77,4 +77,18 @@ void test('a right or middle mouse click on the board does nothing [INP-5]', () 
     )
     assert.deepEqual(captured, [], `button ${String(button)} started a gesture`)
   }
+})
+
+void test('a lift more than 10 px from touch-down with no move event does not rotate the piece [INP-5]', () => {
+  const { gameManager, fire } = setup()
+  fire('pointerdown', 0)
+  fire('pointerup', 0, 111)
+  assert.deepEqual(gameManager.actions, [])
+})
+
+void test('a lift exactly 10 px from touch-down with no move event still rotates the piece [INP-5]', () => {
+  const { gameManager, fire } = setup()
+  fire('pointerdown', 0)
+  fire('pointerup', 0, 60)
+  assert.deepEqual(gameManager.actions, ['rotate'])
 })
