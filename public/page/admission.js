@@ -10,7 +10,10 @@ const element = (id) => /** @type {HTMLElement} */ (document.getElementById(id))
 export function prepareDisplay() {
   try {
     for (const canvas of document.querySelectorAll('canvas')) {
-      canvas.getContext('2d', { colorSpace: 'display-p3' })
+      // getContext returns null, rather than throwing, when it cannot make a
+      // 2d context (for example when the canvas already has another kind).
+      if (!canvas.getContext('2d', { colorSpace: 'display-p3' }))
+        throw new Error('no 2d context')
     }
     return true
   } catch {
