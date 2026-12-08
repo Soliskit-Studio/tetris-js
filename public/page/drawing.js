@@ -144,8 +144,26 @@ export function createDrawing({
     const gridSize = 6
     const blockSize = Math.min(width / gridSize, height / gridSize)
     const shape = tetromino.shape
-    const xOffset = (width - shape[0].length * blockSize) / 2
-    const yOffset = (height - shape.length * blockSize) / 2
+    // Center the filled cells, not the whole rotation box: a piece rests
+    // against one side of its box, so centering the box leaves it off center.
+    /** @type {number[]} */
+    const rows = []
+    /** @type {number[]} */
+    const columns = []
+    shape.forEach((blocks, row) => {
+      blocks.forEach((filled, column) => {
+        if (!filled) return
+        rows.push(row)
+        columns.push(column)
+      })
+    })
+    const firstRow = Math.min(...rows)
+    const firstColumn = Math.min(...columns)
+    const rowCount = Math.max(...rows) - firstRow + 1
+    const columnCount = Math.max(...columns) - firstColumn + 1
+    const xOffset =
+      (width - columnCount * blockSize) / 2 - firstColumn * blockSize
+    const yOffset = (height - rowCount * blockSize) / 2 - firstRow * blockSize
     context.save()
     context.translate(xOffset, yOffset)
     shape.forEach((blocks, row) => {

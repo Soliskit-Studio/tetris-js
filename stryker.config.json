@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "command",
   "commandRunner": {
-    "command": "exec node --test --test-isolation=none test/model.test.js test/dragInput.test.js test/tetromino.test.js test/factory.test.js test/game.test.js test/gameManagerStart.test.js test/gameManagerPlay.test.js test/gameManagerPause.test.js test/gameManagerSaveRegressions.test.js test/gameManagerTrace.test.js test/session.test.js test/savedRecord.test.js test/semanticSave.test.js test/safetyFaults.test.js test/safetyInvariants.test.js test/safetyGuards.test.js test/safetyPieces.test.js test/inputControllerKeyboard.test.js test/inputControllerGamepad.test.js test/inputControllerPauseRelease.test.js test/inputControllerHeldIdentity.test.js test/scriptPageFaults.test.js"
+    "command": "exec node --test --test-isolation=none test/model.test.js test/dragInput.test.js test/tetromino.test.js test/factory.test.js test/previewCentering.test.js test/game.test.js test/gameManagerStart.test.js test/gameManagerPlay.test.js test/gameManagerPause.test.js test/gameManagerSaveRegressions.test.js test/gameManagerTrace.test.js test/session.test.js test/savedRecord.test.js test/semanticSave.test.js test/safetyFaults.test.js test/safetyInvariants.test.js test/safetyGuards.test.js test/safetyPieces.test.js test/inputControllerKeyboard.test.js test/inputControllerGamepad.test.js test/inputControllerPauseRelease.test.js test/inputControllerHeldIdentity.test.js test/scriptPageFaults.test.js"
   },
   "mutate": ["public/game/**/*.js"],
   "ignorePatterns": [
