@@ -1,14 +1,7 @@
-// Audit migration, decision-log row D69 (log deleted, kept in git history; L1 closed as Not Reproduced): a
-// bounded random play trace monitoring the score invariant. The original
-// trace's 3,738-lock runs had no seed in the original finding and cannot be
-// replayed; the audit's replacement runs used seeds 20261017 and 2024, and
-// this test runs a bounded, deterministic share of each so CI stays fast.
-// Ported from the audit scratch harness l1-trace-harness.mjs; the
-// byte-identical original lives in
-// docs/audit/test-migration-provenance/ (deleted, kept in git history). Deviations from the original:
-// repository-relative imports, node --test assertions instead of the log
-// file, the bounded lock cap (the original ran to 3,738 locks), and no
-// "outside the repo" comment lines.
+// L1 (closed as Not Reproduced): a bounded random play trace monitoring the
+// score invariant. The original finding's 3,738-lock runs had no seed and
+// cannot be replayed. This test runs a bounded, deterministic share of two
+// seeded runs (seeds 20261017 and 2024) so CI stays fast.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 

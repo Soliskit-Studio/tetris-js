@@ -1,13 +1,6 @@
-// Audit migration, decision-log row D74 (log deleted, kept in git history; read-only reproduction attempts for
-// F21, F22, N1 and P7) and row D75 (the kept settings S10 and S11). Ported
-// from the audit scratch script d74-F21-F22-P7-run-as-first-written.mjs; the
-// byte-identical original lived in
-// docs/audit/test-migration-provenance/ (deleted, kept in git history).
-// Deviations from the original:
-// repository-relative imports, node --test assertions instead of console
-// output, and the score-for-level port (level is now derived from the score,
-// so the F22 check sets the writable score field instead of the removed level
-// setter).
+// Read-only reproduction attempts for F21, F22, N1 and P7, and the kept
+// settings S10 and S11. Level is derived from the score, so the F22 check
+// sets the writable score field.
 import {
   parseSavedRecord,
   serializeSavedRecord
