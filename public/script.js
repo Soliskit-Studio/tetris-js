@@ -98,6 +98,7 @@ const problemTexts = {
 const shownProblems = new Set()
 /** @param {keyof typeof problemTexts} kind */
 function showProblem(kind) {
+  if (shownProblems.has(kind)) return
   shownProblems.add(kind)
   problemNotice.textContent = [...shownProblems]
     .map((shown) => problemTexts[shown])

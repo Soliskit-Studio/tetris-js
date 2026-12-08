@@ -86,6 +86,8 @@ export class InputController {
     this.gameManager = gameManager
     this.questionButtons = questionButtons
     this.showProblem = showProblem
+    /** Whether the current streak of gamepad errors is already reported. */
+    this.padErrorReported = false
     /** @type {PlayerActionValue | null} The move being auto repeated. */
     this.movement = null
     /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -146,6 +148,7 @@ export class InputController {
       let connected = true
       try {
         connected = this.pollGamepads()
+        this.padErrorReported = false
       } catch (error) {
         this.reportPadError(error)
       }
@@ -563,7 +566,12 @@ export class InputController {
 
   // The player is told first, so a refused console report cannot hide it.
   /** @param {unknown} error */
+  // Only the first error of a streak is reported, so a pad that fails on
+  // every frame does not write the notice or the console every frame. A poll
+  // that works again ends the streak.
   reportPadError(error) {
+    if (this.padErrorReported) return
+    this.padErrorReported = true
     this.showProblem('controller')
     console.error('Tetris gamepad error:', error)
   }
