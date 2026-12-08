@@ -22,8 +22,6 @@
 [desktop] › e2e/touch.spec.js › two quick taps turn the piece twice, and no more [INP-5] [DSP-4]
 [iphone-14-pro-max-webkit] › e2e/app.spec.js › the game can be installed as an app [APP-1]
 [iphone-14-pro-max-webkit] › e2e/f28-touch-lift.spec.js › a touch lift far from touch-down with no move event is not a tap [INP-5]
-[iphone-14-pro-max-webkit] › e2e/game.spec.js › playing with the keyboard › Enter and Space on the focused hold box are kept from the browser's default action [INP-3] [INP-6]
-[iphone-14-pro-max-webkit] › e2e/game.spec.js › playing with the keyboard › the hold box is a button that Tab reaches, and with keyboard focus Enter or Space hold while playing [INP-6] [PLY-7]
 [iphone-14-pro-max-webkit] › e2e/touch.spec.js › a quick tap on the hold box right after one on the board still holds [INP-5] [PLY-7]
 [iphone-14-pro-max-webkit] › e2e/touch.spec.js › a second finger on the board does nothing: the first keeps its drag, and neither lift is a tap [INP-5]
 [iphone-14-pro-max-webkit] › e2e/touch.spec.js › the board listens for clicks, so Safari takes quick taps there as clicks rather than a double tap to zoom [DSP-4]

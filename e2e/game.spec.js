@@ -365,10 +365,6 @@ test.describe('playing with the keyboard', () => {
   test('the hold box is a button that Tab reaches, and with keyboard focus Enter or Space hold while playing [INP-6] [PLY-7]', async ({
     page
   }) => {
-    test.skip(
-      !isChromium(page),
-      'Safari only moves focus to buttons with Tab when its settings ask it to'
-    )
     const hold = page.locator('#heldPreview')
     const leftmostColumn = async () =>
       Math.min(
@@ -417,10 +413,6 @@ test.describe('playing with the keyboard', () => {
   test("Enter and Space on the focused hold box are kept from the browser's default action [INP-3] [INP-6]", async ({
     page
   }) => {
-    test.skip(
-      !isChromium(page),
-      'Safari only moves focus to buttons with Tab when its settings ask it to'
-    )
     const hold = page.locator('#heldPreview')
     await page.goto('/')
     await page.keyboard.press('Enter')
