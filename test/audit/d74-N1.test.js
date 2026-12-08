@@ -1,14 +1,9 @@
 import { parseSavedRecord } from '../../public/game/session.js'
-// Audit migration, decision-log rows D74 and D75 (log deleted, kept in git history): the settled N1 reading.
-// A fault after a confirmed New Game stops the game safely, the fault is
-// recorded and reported, the old save stays withdrawn and its serialized position is
-// kept unchanged while availability metadata is withdrawn (the setting S2 was kept by D75). Ported from the audit scratch script
-// d74-N1-run.mjs; the byte-identical original lived in
-// docs/audit/test-migration-provenance/ (deleted, kept in git history).
-// Deviations from the original:
-// repository-relative imports, node --test assertions instead of console
-// output, and checks for the recorded fault report, dangling timers and the
-// recovery path added from the audit blueprint's N1 checkpoints.
+// The settled N1 reading: a fault after a confirmed New Game stops the game
+// safely, the fault is recorded and reported, the old save stays withdrawn
+// and its serialized position is kept unchanged while availability metadata
+// is withdrawn (setting S2 is kept). The test also checks the recorded fault
+// report, dangling timers and the recovery path.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
