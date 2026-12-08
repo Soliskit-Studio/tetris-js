@@ -495,3 +495,28 @@ void test('after a pause stops a held key repeating, the stick can move the piec
     PlayerAction.moveRight
   ])
 })
+
+void test('a pad that fails every frame is reported once per streak [SAF-5]', (t) => {
+  const { frames, problems } = setup(t)
+  const report = t.mock.method(console, 'error', () => {})
+  const read = Reflect.get(navigator, 'getGamepads')
+  const failure = new Error('gamepad failure')
+  navigator.getGamepads = () => {
+    throw failure
+  }
+  for (let frame = 0; frame < 60; frame += 1) present(frames.shift())()
+  assert.deepEqual(problems, ['controller'], 'the player is told once [U2]')
+  assert.equal(report.mock.callCount(), 1, 'the console is told once')
+
+  // A poll that works ends the streak, so the next failure reports again.
+  navigator.getGamepads = () =>
+    /** @type {Gamepad[]} */ (/** @type {unknown} */ ([gamepad()]))
+  present(frames.shift())()
+  navigator.getGamepads = () => {
+    throw failure
+  }
+  for (let frame = 0; frame < 60; frame += 1) present(frames.shift())()
+  assert.deepEqual(problems, ['controller', 'controller'])
+  assert.equal(report.mock.callCount(), 2)
+  Reflect.set(navigator, 'getGamepads', read)
+})
