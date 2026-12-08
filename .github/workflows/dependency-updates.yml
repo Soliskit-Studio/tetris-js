@@ -73,7 +73,14 @@ jobs:
           push_branch() {
             auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
             echo "::add-mask::$auth"
-            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "$1"
+            header="http.https://github.com/.extraheader=AUTHORIZATION: basic $auth"
+            # A same-day rerun finds the date-named branch already on origin.
+            # Push under a run-specific name then, never a force push.
+            target="$1"
+            if git -c "$header" ls-remote --exit-code --heads origin "$target" >/dev/null 2>&1; then
+              target="$1-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+            fi
+            git -c "$header" push origin "$1:refs/heads/$target"
           }
           git config user.name "David Solis"
           git config user.email "doze.inept.0n@icloud.com"
@@ -161,7 +168,14 @@ jobs:
           push_branch() {
             auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
             echo "::add-mask::$auth"
-            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "$1"
+            header="http.https://github.com/.extraheader=AUTHORIZATION: basic $auth"
+            # A same-day rerun finds the date-named branch already on origin.
+            # Push under a run-specific name then, never a force push.
+            target="$1"
+            if git -c "$header" ls-remote --exit-code --heads origin "$target" >/dev/null 2>&1; then
+              target="$1-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+            fi
+            git -c "$header" push origin "$1:refs/heads/$target"
           }
           [ -s direct-same-major.txt ] || exit 0
           git config user.name "David Solis"
@@ -233,7 +247,14 @@ jobs:
           push_branch() {
             auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
             echo "::add-mask::$auth"
-            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "$1"
+            header="http.https://github.com/.extraheader=AUTHORIZATION: basic $auth"
+            # A same-day rerun finds the date-named branch already on origin.
+            # Push under a run-specific name then, never a force push.
+            target="$1"
+            if git -c "$header" ls-remote --exit-code --heads origin "$target" >/dev/null 2>&1; then
+              target="$1-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+            fi
+            git -c "$header" push origin "$1:refs/heads/$target"
           }
           [ -s direct-major.txt ] || exit 0
           git config user.name "David Solis"
