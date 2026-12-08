@@ -159,6 +159,9 @@ void test('faults, refused drawings and refused wake locks never stop the page [
     line.includes('Tetris drawing error')
   ).length
   assert.equal(drawingErrors, 2)
+  // The player is shown a small notice, once, and play is not interrupted.
+  assert.equal(el('problemNotice').hidden, false)
+  assert.equal(el('problemNotice').textContent, 'Drawing had a problem.')
   context.roundRect = realRoundRect
   key(page, 'KeyD')
   page.raf.flush()

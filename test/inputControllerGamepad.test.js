@@ -103,7 +103,11 @@ void test('Menu and View act alone: other buttons pressed at the same moment do 
 void test('View and A pressed together on the pause screen leave the New Game question open [INP-4] [STA-1]', (t) => {
   const { pads } = setup(t)
   const { game } = newGame({ factory: fixedFactory(PieceColors.cyan) })
-  const controller = new InputController(game, { move() {}, press() {} })
+  const controller = new InputController(
+    game,
+    { move() {}, press() {} },
+    () => {}
+  )
   game.togglePause()
   pads[0] = gamepad({ pressed: ['view', 'a'] })
   controller.pollGamepads()
@@ -331,7 +335,7 @@ void test('polling stops while no gamepad is connected and starts again when one
 })
 
 void test('an error while reading the gamepad never stops polling [SAF-5]', (t) => {
-  const { manager, frames, pads } = setup(t)
+  const { manager, frames, pads, problems } = setup(t)
   const logged = t.mock.method(console, 'error', () => {})
   Object.defineProperty(globalThis, 'navigator', {
     value: {
@@ -344,6 +348,7 @@ void test('an error while reading the gamepad never stops polling [SAF-5]', (t) 
   })
   present(frames.shift())()
   assert.equal(logged.mock.callCount(), 1)
+  assert.deepEqual(problems, ['controller'], 'the player is told [U2]')
   const loggedArgs = present(logged.mock.calls[0]).arguments
   assert.equal(loggedArgs[0], 'Tetris gamepad error:')
   /** @type {unknown} */

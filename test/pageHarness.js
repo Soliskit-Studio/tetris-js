@@ -283,6 +283,7 @@ export function createPage(t, options = {}) {
     'menuControls',
     'gameOverMessage',
     'announcer',
+    'problemNotice',
     'newGameDialog',
     'continueGameButton',
     'keyHint',
