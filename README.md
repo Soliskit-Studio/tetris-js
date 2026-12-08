@@ -16,7 +16,7 @@ npm run build
 npm start
 ```
 
-`npm start` serves the built `dist` folder, so run `npm run build` first or every page returns 404. The build refuses to run again while `dist` exists, so delete `dist` before rebuilding. Lint and typecheck also read `dist`, so run the build before them on a fresh clone. To serve the source `public` folder for the browser tests, run `node index.js --source-test`.
+`npm start` serves the built `dist` folder, so run `npm run build` first or every page returns 404. The build refuses to run again while `dist` exists, so run `npm run clean` before rebuilding. It deletes only the `dist` folder. Lint and typecheck also read `dist`, so run the build before them on a fresh clone. To serve the source `public` folder for the browser tests, run `node index.js --source-test`.
 
 Then open http://localhost:4000. Set the `PORT` environment variable to use a different port.
 
@@ -137,7 +137,7 @@ The game is built the way safety-critical software is:
 npm run typecheck   # type checks, a few seconds
 npm test            # unit tests, about half a minute
 npm run test:e2e    # browser tests
-npm run test:all    # build, then all the tests
+npm run test:all    # clean, build, then all the tests
 npm run test:mutation  # mutation testing, about 40 minutes
 ```
 
