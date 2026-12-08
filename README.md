@@ -16,7 +16,7 @@ npm run build
 npm start
 ```
 
-`npm start` serves the built `dist` folder, so run `npm run build` first or every page returns 404. The build refuses to run again while `dist` exists, so run `npm run clean` before rebuilding. It deletes only the `dist` folder. Lint and typecheck also read `dist`, so run the build before them on a fresh clone. To serve the source `public` folder for the browser tests, run `node index.js --source-test`.
+`npm start` serves the built `dist` folder, so run `npm run build` first or every page returns 404. The build refuses to run again while `dist` exists, so run `npm run clean` before rebuilding. It deletes only the `dist` folder. Lint and typecheck also read `dist`, so run the build before them on a fresh clone. To serve the source `public` folder for the browser tests, run `node index.js --source-test`. After `npm start`, the release service worker keeps serving the old build on localhost, even with `--source-test`. Use a different `PORT` for `--source-test`, or unregister the worker, and reload twice after a rebuild.
 
 Then open http://localhost:4000. Set the `PORT` environment variable to use a different port.
 
@@ -83,36 +83,38 @@ Any controller with the standard mapping works through the Gamepad API.
 ## Project Structure
 
 ```
-index.js                     Node server for the built dist folder (public with --source-test)
-scripts/                     Build, release checks and the static file server
-delivery-checks/             Unit tests for the release checks
-delivery-e2e/                Browser tests for the built release
+index.js                       Node server for the built dist folder (public with --source-test)
+scripts/                       Build, release checks and the static file server
+delivery-checks/               Unit tests for the release checks
+delivery-e2e/                  Browser tests for the built release
 public/
-  index.html                 Page layout
-  manifest.webmanifest       App name, icons and display mode for installing
-  icons/                     App icons (icon.svg is the source for the PNGs)
-  style.css                  Styles
-  script.js                  Canvas rendering, touch input and UI wiring
-  page/                      Page helpers: admission, controls, drag input, drawing, wake lock
+  index.html                   Page layout
+  manifest.webmanifest         App name, icons and display mode for installing
+  icons/                       App icons (icon.svg is the source for the PNGs)
+  style.css                    Styles
+  script.js                    Canvas rendering, touch input and UI wiring
+  page/                        Page helpers: admission, controls, drag input, drawing, wake lock
   game/
-    gameManager.js           Game engine: gravity, locking, scoring, save and restore
-    gameState.js             Game states, player actions and board helpers
-    tetromino.js             Piece model, rotation and collision checks
-    tetrominoFactory.js      7 bag randomizer, piece shapes and wall kick data
-    position.js              Board position helpers
-    session.js               Saving games, and checking saved games before loading them
-    inputController.js       Keyboard and gamepad input
-    gameLoop.js              The gravity and timer loop
-    lockDelay.js             Lock delay and its reset rule
-    managerStorage.js        Reading and writing saved games for the engine
-test/                        Unit tests (node:test): engine, pieces, input, server, app files
-e2e/                         Browser tests (Playwright): the real page at iPhone and desktop sizes
-playwright.config.js         Browser test setup
-tsconfig.json                Type checking for the game and page script
-tsconfig.generated-sw.json    Type checking for the generated service worker
-stryker.config.json          Mutation testing setup
-docs/                      Current requirements, evidence and plans
-  requirements.md          Every behavior, with an ID that tests trace to
+    gameManager.js             Game engine: gravity, locking, scoring, save and restore
+    gameState.js               Game states, player actions and board helpers
+    tetromino.js               Piece model, rotation and collision checks
+    tetrominoFactory.js        7 bag randomizer, piece shapes and wall kick data
+    position.js                Board position helpers
+    session.js                 Saving games, and checking saved games before loading them
+    inputController.js         Keyboard and gamepad input
+    gameLoop.js                The gravity and timer loop
+    lockDelay.js               Lock delay and its reset rule
+    managerStorage.js          Reading and writing saved games for the engine
+test/                          Unit tests (node:test): engine, pieces, input, server, app files
+e2e/                           Browser tests (Playwright): the real page at iPhone and desktop sizes
+playwright.config.js           Browser test setup
+playwright.delivery.config.js  Browser test setup for the built release
+tsconfig.json                  Type checking for the game and page script
+tsconfig.generated-sw.json     Type checking for the generated service worker
+tsconfig.tests.json            Type checking for the tests
+stryker.config.json            Mutation testing setup
+docs/                          Current requirements, evidence and plans
+  requirements.md              Every behavior, with an ID that tests trace to
 ```
 
 The engine takes injectable storage, scheduler and piece factory objects, so it runs in Node without a browser.
