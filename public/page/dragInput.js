@@ -69,6 +69,9 @@ export function createDragInput({
   }
 
   boardCanvas.addEventListener('pointerdown', (event) => {
+    // Only the primary button, a touch or a pen contact starts a gesture. A
+    // right or middle click does nothing to the game.
+    if (event.button !== 0) return
     // Another finger while one is down does nothing to the game: the first
     // keeps the drag, and the gesture is no longer a tap.
     if (drag.pointerId !== null) {
