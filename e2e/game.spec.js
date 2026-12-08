@@ -9,7 +9,6 @@ import {
   continueSavedGame,
   expectLabel,
   filledCount,
-  isChromium,
   rowsExcept,
   savedGame
 } from './helpers.js'
