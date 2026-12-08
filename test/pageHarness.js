@@ -7,7 +7,7 @@
  * @typedef {{ id: string, hidden: boolean, disabled: boolean, textContent: string, innerHTML: string, open: boolean, width: number, height: number, dataset: Record<string, string>, listeners: Map<string, PageListener[]>, attributes: Map<string, string>, classList: { toggle: (name: string, force?: boolean) => void, contains: (name: string) => boolean }, focus: () => void, click: () => void, showModal: () => void, close: () => void, setAttribute: (name: string, value: string) => void, getAttribute: (name: string) => string | undefined, setPointerCapture: (id: number) => void, getBoundingClientRect: () => { left: number, top: number, right: number, bottom: number }, closest: (selector: string) => unknown, getContext: (kind: string, options?: unknown) => unknown, addEventListener: (type: string, listener: PageListener) => void, removeEventListener: (type: string, listener: PageListener) => void, inert: boolean, matchesSelectors: string[] }} FakeElement
  * @typedef {{ inlineSize: number, blockSize: number }} BoxSize
  * @typedef {{ mode: 'admit' | 'blocked' | 'reject' | 'throw' | 'defer' | 'admitThenReject' }} LockStep
- * @typedef {{ locks?: LockStep[], displayFails?: boolean, p3?: boolean, wakeLock?: 'granted' | 'refused' | 'absent', serviceWorker?: boolean | 'refused', consoleThrows?: boolean, randomValue?: number }} PageOptions
+ * @typedef {{ locks?: LockStep[], displayFails?: boolean, displayReturnsNull?: boolean, p3?: boolean, wakeLock?: 'granted' | 'refused' | 'absent', serviceWorker?: boolean | 'refused', consoleThrows?: boolean, randomValue?: number }} PageOptions
  */
 
 /** A fake PointerEvent so `event instanceof PointerEvent` works. */
@@ -250,6 +250,7 @@ export function createPage(t, options = {}) {
       document,
       canvasContext: () => {
         if (displayFails.value) throw new Error('no context')
+        if (options.displayReturnsNull) return null
         return context
       }
     })
