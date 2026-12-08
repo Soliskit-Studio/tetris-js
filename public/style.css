@@ -228,6 +228,13 @@ button.round {
   opacity: 0.8;
 }
 
+/* The hints name keyboard keys; a phone has no keyboard to press them on. */
+@media (hover: none) and (pointer: coarse) {
+  .hint {
+    display: none;
+  }
+}
+
 /* Asks before New Game gives up a paused game. Its content fills it, so a
    click on the dialog itself is on the dimmed page around it. */
 #newGameDialog {

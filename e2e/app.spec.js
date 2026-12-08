@@ -14,6 +14,17 @@ import {
   wakeLockRequests
 } from './helpers.js'
 
+test('the key hints are hidden on touch only devices and shown elsewhere [DSP-5]', async ({
+  page
+}) => {
+  await page.goto('/')
+  const touchOnly = await page.evaluate(
+    () => matchMedia('(hover: none) and (pointer: coarse)').matches
+  )
+  const hint = page.locator('#keyHint')
+  await (touchOnly ? expect(hint).toBeHidden() : expect(hint).toBeVisible())
+})
+
 test('nothing is redrawn while the game is paused [DSP-3]', async ({
   page
 }) => {
