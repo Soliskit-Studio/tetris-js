@@ -43,6 +43,9 @@ const gameManager = new GameManager({
 function engineChanged() {
   if (gameManager.state === GameState.gameOver)
     inputController.releaseForPause()
+  // Pausing by any route ends a board gesture, so a contact still held after
+  // resume does not move, drop or rotate the piece (INP-5).
+  if (gameManager.state === GameState.paused) resetDragState()
   if (gameManager.state !== GameState.gameOver) engineFaultNotice = false
   requestDraw()
 }
