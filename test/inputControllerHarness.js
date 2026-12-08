@@ -101,7 +101,11 @@ export function setup(t) {
       manager.actions.push('press')
     }
   }
-  const controller = new InputController(manager, questionButtons)
+  /** @type {string[]} */
+  const problems = []
+  const controller = new InputController(manager, questionButtons, (kind) => {
+    problems.push(kind)
+  })
   /**
    * @param {string} type
    * @param {FakeEvent} [event]
@@ -159,6 +163,7 @@ export function setup(t) {
   }
   return {
     manager,
+    problems,
     controller,
     fire,
     key,

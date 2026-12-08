@@ -120,6 +120,24 @@ body {
   border-radius: 20px;
 }
 
+/* Small and out of the way, over the top edge of the page. It takes no room
+   and lets every touch through, so play carries on under it. */
+.problem-notice {
+  position: fixed;
+  top: max(4px, env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 0.75rem;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.problem-notice[hidden] {
+  display: none;
+}
+
 /* Over the whole board, letting taps through to it. */
 .board-message {
   position: absolute;
