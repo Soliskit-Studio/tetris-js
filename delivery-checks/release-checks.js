@@ -25,6 +25,7 @@ function world(scope = 'https://qualification.invalid/nested/app/') {
     Uint8Array,
     Map,
     Response,
+    Blob,
     atob,
     crypto: webcrypto
   }

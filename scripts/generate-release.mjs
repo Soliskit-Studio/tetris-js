@@ -151,15 +151,18 @@ const worker = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (
 /** @type {Record<string, {body: string, digest: string, type: string}>} */
 const PAYLOAD = ${JSON.stringify(payload)};
 const ROOT = new URL(worker.registration.scope);
-/** @type {Map<string, Uint8Array<ArrayBuffer>>} */
-const bytes = new Map();
+/** @type {Map<string, Blob>} */
+const verified = new Map();
 /** @param {string} text */
 function decode(text) {
   return Uint8Array.from(atob(text), c => c.charCodeAt(0));
 }
-/** @param {string} name @returns {Promise<Uint8Array<ArrayBuffer>>} */
+/**
+ * Decode and hash a payload once per worker lifetime, on first use.
+ * @param {string} name @returns {Promise<Blob>}
+ */
 async function checked(name) {
-  const existing = bytes.get(name);
+  const existing = verified.get(name);
   if (existing) return existing;
   const record = PAYLOAD[name];
   if (!record) throw new Error('unknown payload');
@@ -167,22 +170,20 @@ async function checked(name) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', value));
   const actual = Array.from(hash, n => n.toString(16).padStart(2, '0')).join('');
   if (actual !== record.digest) throw new Error('built-in payload mismatch');
-  bytes.set(name, value);
-  return value;
+  const blob = new Blob([value]);
+  verified.set(name, blob);
+  return blob;
 }
 /** @param {string} name */
 async function answer(name) {
-  const value = await checked(name);
-  return new Response(value.slice(), {
+  const blob = await checked(name);
+  return new Response(blob, {
     status: 200,
     headers: { 'Content-Type': PAYLOAD[name].type }
   });
 }
 worker.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    for (const name of Object.keys(PAYLOAD)) await checked(name);
-    await worker.skipWaiting();
-  })());
+  event.waitUntil(worker.skipWaiting());
 });
 worker.addEventListener('activate', event => event.waitUntil(worker.clients.claim()));
 worker.addEventListener('fetch', event => {
