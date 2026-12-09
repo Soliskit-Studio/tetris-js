@@ -1,5 +1,5 @@
 // Touch and mouse gestures: drag sideways to move by whole cells,
-// drag down to soft drop, tap to rotate.
+// drag down to soft drop, tap to rotate, hold still to hard drop.
 // The piece always stays on the grid and in step with the finger, and a
 // gesture only ever controls the piece that was falling when it started.
 // Moved verbatim out of script.js; behavior is unchanged.
@@ -13,6 +13,9 @@ import { GameState, PlayerAction } from '../game/gameState.js'
 // Fingers wobble a few pixels during a tap, so allow that before a touch
 // counts as a drag.
 const TAP_SLOP_PX = 10
+
+// A press held within the tap wobble for this long drops the piece.
+const LONG_PRESS_MS = 500
 
 /**
  * @param {object} deps
@@ -38,10 +41,16 @@ export function createDragInput({
     canceledForResize: false,
     cellOffset: 0,
     rowOffset: 0,
-    blocked: 0
+    blocked: 0,
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    holdTimer: null
   }
 
   function resetDragState() {
+    if (drag.holdTimer !== null) {
+      clearTimeout(drag.holdTimer)
+      drag.holdTimer = null
+    }
     drag.pointerId = null
     drag.piece = null
     drag.moved = false
@@ -84,6 +93,18 @@ export function createDragInput({
     drag.startX = event.clientX
     drag.startY = event.clientY
     boardCanvas.setPointerCapture(event.pointerId)
+    // Held still past the tap window, the press hard drops the piece. The
+    // gesture then no longer has a piece, so the lift is not a tap.
+    drag.holdTimer = setTimeout(() => {
+      drag.holdTimer = null
+      if (
+        drag.moved ||
+        drag.canceledForResize ||
+        gameManager.currentTetromino !== drag.piece
+      )
+        return
+      gameManager.handleAction(PlayerAction.drop)
+    }, LONG_PRESS_MS)
   })
 
   boardCanvas.addEventListener('pointermove', (event) => {
