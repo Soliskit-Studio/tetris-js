@@ -1,7 +1,7 @@
-import { test } from 'node:test'
+import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { GameState } from '../public/game/gameState.js'
+import { GameState, PlayerAction } from '../public/game/gameState.js'
 import { createDragInput } from '../public/page/dragInput.js'
 
 /**
@@ -20,11 +20,15 @@ function setup() {
   const gameManager = {
     state: GameState.playing,
     currentTetromino: piece,
+    columns: 10,
     /** @type {string[]} */
     actions: [],
     /** @param {string} action */
     handleAction(action) {
       this.actions.push(action)
+      // A real hard drop locks the piece and brings in the next one.
+      if (action === PlayerAction.drop)
+        this.currentTetromino = { position: { column: 4 } }
     },
     softDrop() {
       this.actions.push('softDrop')
@@ -40,11 +44,11 @@ function setup() {
       captured.push(String(id))
     }
   }
-  createDragInput(
+  const { drag } = createDragInput(
     /** @type {never} */ ({
       gameManager,
       boardCanvas,
-      canvasSizes: new Map(),
+      canvasSizes: new Map([[boardCanvas, { width: 100, height: 200 }]]),
       sizeOf: () => ({ width: 100, height: 200 })
     })
   )
@@ -54,7 +58,7 @@ function setup() {
     assert.ok(listener)
     listener({ type, pointerId: 1, button, clientX: x, clientY: 50 })
   }
-  return { gameManager, captured, fire }
+  return { gameManager, captured, fire, drag, piece }
 }
 
 void test('a left click, a touch or a pen contact on the board rotates the piece [INP-5]', () => {
@@ -91,4 +95,69 @@ void test('a lift exactly 10 px from touch-down with no move event still rotates
   fire('pointerdown', 0)
   fire('pointerup', 0, 60)
   assert.deepEqual(gameManager.actions, ['rotate'])
+})
+
+void test('a press held still for half a second hard drops, and the lift is not a tap [INP-5]', (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  t.after(() => {
+    mock.timers.reset()
+  })
+  const { gameManager, fire } = setup()
+  fire('pointerdown', 0)
+  mock.timers.tick(500)
+  assert.deepEqual(gameManager.actions, ['drop'])
+  fire('pointerup', 0)
+  assert.deepEqual(gameManager.actions, ['drop'])
+})
+
+void test('a press held still for less than half a second still rotates [INP-5]', (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  t.after(() => {
+    mock.timers.reset()
+  })
+  const { gameManager, fire } = setup()
+  fire('pointerdown', 0)
+  mock.timers.tick(499)
+  fire('pointerup', 0)
+  mock.timers.tick(1000)
+  assert.deepEqual(gameManager.actions, ['rotate'])
+})
+
+void test('moving past the tap wobble ends the hold without a drop [INP-5]', (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  t.after(() => {
+    mock.timers.reset()
+  })
+  const { gameManager, fire } = setup()
+  fire('pointerdown', 0)
+  fire('pointermove', 0, 111)
+  mock.timers.tick(1000)
+  fire('pointerup', 0, 111)
+  assert.deepEqual(gameManager.actions, ['moveRight'])
+})
+
+void test('a press cancelled for a resize does not drop [INP-5]', (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  t.after(() => {
+    mock.timers.reset()
+  })
+  const { gameManager, fire, drag } = setup()
+  fire('pointerdown', 0)
+  drag.canceledForResize = true
+  mock.timers.tick(1000)
+  fire('pointerup', 0)
+  assert.deepEqual(gameManager.actions, [])
+})
+
+void test('a press whose piece locks or is held during the hold does not drop [INP-5]', (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  t.after(() => {
+    mock.timers.reset()
+  })
+  const { gameManager, fire } = setup()
+  fire('pointerdown', 0)
+  gameManager.currentTetromino = { position: { column: 4 } }
+  mock.timers.tick(1000)
+  fire('pointerup', 0)
+  assert.deepEqual(gameManager.actions, [])
 })

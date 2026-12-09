@@ -644,3 +644,29 @@ test('a page that opens already zoomed in, as Safari keeps the zoom on reload, l
     })
   ).toEqual({ zoomed: true, pinchCancelled: false })
 })
+
+test('holding the board still drops and locks the piece, and the lift is not a tap [INP-5]', async ({
+  page
+}) => {
+  await playSaved(page, {
+    piece: PieceColors.purple,
+    position: { row: 5, column: 3 }
+  })
+  const touch = await boardTouch(page)
+  const t = () => cellsOf(page, PieceColors.purple)
+  /** @param {number[][]} cells */
+  const maxRow = (cells) => Math.max(...cells.map(([r]) => r))
+  /** @param {number[][]} cells */
+  const lockedShape = (cells) => shapeOf(cells.filter(([r]) => r > 10))
+  expect(maxRow(await t())).toBeLessThan(10)
+  await touch.down(5, 15)
+  // Held still past the tap window, the press drops and locks the piece.
+  await expect
+    .poll(async () => maxRow(await t()), { timeout: 4000 })
+    .toBeGreaterThan(14)
+  const landed = lockedShape(await t())
+  await touch.up()
+  // The lift after the hold is not a tap: the locked piece stays as it was.
+  await page.waitForTimeout(200)
+  expect(lockedShape(await t())).toBe(landed)
+})
