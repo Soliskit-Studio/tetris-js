@@ -183,7 +183,10 @@ async function answer(name) {
   });
 }
 worker.addEventListener('install', event => {
-  event.waitUntil(worker.skipWaiting());
+  event.waitUntil((async () => {
+    for (const name of Object.keys(PAYLOAD)) await checked(name);
+    await worker.skipWaiting();
+  })());
 });
 worker.addEventListener('activate', event => event.waitUntil(worker.clients.claim()));
 worker.addEventListener('fetch', event => {
