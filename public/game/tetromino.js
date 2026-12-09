@@ -269,7 +269,7 @@ export function isColorKeyed(piece) {
  * @param {unknown} piece
  * @returns {boolean}
  */
-export function isValidPiece(piece) {
+function isValidPiece(piece) {
   if (!isColorKeyed(piece)) return false
   const expected = EXPECTED.get(piece.color)
   if (!expected) return false

@@ -147,7 +147,7 @@ export function fire(target, event) {
 /**
  * @param {Record<string, boolean>} calls Recorded method calls when true.
  */
-export function makeContext2d(calls = {}, colorSpace = 'display-p3') {
+function makeContext2d(calls = {}, colorSpace = 'display-p3') {
   /** @param {string} name */
   const record = (name) => () => {
     calls[name] = true
