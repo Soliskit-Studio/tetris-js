@@ -40,7 +40,7 @@ export async function generateRelease(sourceArg, outputArg) {
     splitting: false,
     write: false,
     metafile: true,
-    minify: false,
+    minify: true,
     sourcemap: false,
     legalComments: 'inline',
     logLevel: 'silent'
@@ -63,7 +63,7 @@ export async function generateRelease(sourceArg, outputArg) {
   const css = await transform(cssSource, {
     loader: 'css',
     target: 'safari27',
-    minify: false,
+    minify: true,
     sourcemap: false,
     legalComments: 'inline',
     logLevel: 'silent'
