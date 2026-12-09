@@ -17,12 +17,12 @@ import { PlayerAction, GameState } from '../../public/game/gameState.js'
 import { createFakeScheduler, newGame } from '../helpers.js'
 import { parseJsonObject, present, remove } from '../json.js'
 
-// F21 is a Confirmed Defect at injected scope (D74): the safety check accepts
+// F21 is a Confirmed Defect at injected scope: the safety check accepts
 // a directly written board that is missing a row or cell. The todo mark keeps
 // CI green while the defect waits for its approved fix; the fix's pull request
 // removes the mark. The callback runs in full on every push, so the CI log
 // shows the defect record on each run.
-void test('F21: the invariant check flags a board with a missing row or cell [D74]', () => {
+void test('F21: the invariant check flags a board with a missing row or cell', () => {
   /** @type {Array<[string, (g: GameManager) => void]>} */
   const mutations = [
     [
@@ -54,10 +54,10 @@ void test('F21: the invariant check flags a board with a missing row or cell [D7
   }
 })
 
-// F22 closed as Not Reproduced (D74, D75): the requested gravity delay matched
+// F22 closed as Not Reproduced: the requested gravity delay matched
 // the formula within the kept S10 tolerance (a billionth of a millisecond) at
 // levels 1 to 2,000.
-void test('F22: the requested gravity delay matches the formula at levels 1 to 2000 [D74, D75]', () => {
+void test('F22: the requested gravity delay matches the formula at levels 1 to 2000', () => {
   const { game } = newGame()
   for (let level = 1; level <= 2000; level++) {
     game.score = (level - 1) * 1000
@@ -70,10 +70,10 @@ void test('F22: the requested gravity delay matches the formula at levels 1 to 2
   }
 })
 
-// P7 closed as Rejected (D74, D75): the kept setting S11 judges a hand-edited
+// P7 closed as Rejected: the kept setting S11 judges a hand-edited
 // save only as valid or invalid. The recorded outcome stands as the settled
 // reading: the edited save loads, and the granted hold is accepted.
-void test('P7: a hand-edited save granting one more hold is accepted after loading [D74, D75]', () => {
+void test('P7: a hand-edited save granting one more hold is accepted after loading', () => {
   const storage = createMemoryStorage()
   const scheduler = createFakeScheduler()
   const { game } = newGame({ scheduler, storage })

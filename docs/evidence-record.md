@@ -2,7 +2,7 @@
 
 The evidence this project relies on: checks of the project's own behavior, and outside facts from providers and standards. Each entry has its source, the date checked, a status, and its limits. A local result never closes a real-platform check, and only Verified facts support a requirement.
 
-Requirements live in [REQUIREMENTS.md](requirements.md). This record is its evidence base for facts that come from outside the project.
+Requirements live in [requirements.md](requirements.md). This record is its evidence base for facts that come from outside the project.
 
 Statuses:
 

@@ -170,7 +170,7 @@ void test('mutation testing must leave no mutant alive, and runs weekly and on p
   // game file when a critical path matches, paths outside the definition
   // are listed in the check summary instead of triggering, and one
   // aggregate check stands for the whole matrix so the merge rule can
-  // require it (D85).
+  // require it.
   const pullRequests = fs.readFileSync(
     path.join(root, '.github/workflows/mutation-pr.yml'),
     'utf8'

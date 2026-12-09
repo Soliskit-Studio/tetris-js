@@ -24,7 +24,7 @@ import {
 /** @param {{ color: string }[]} a */
 const colors = (a) => a.map((p) => p.color).join(',')
 
-void test('queue, bag and save restore after one to four line clears, seeds 1 to 200 [D69]', () => {
+void test('queue, bag and save restore after one to four line clears, seeds 1 to 200', () => {
   /** @type {string[]} */
   const failures = []
   /**

@@ -77,6 +77,7 @@ Any controller with the standard mapping works through the Gamepad API.
 - Drag sideways on the board to move the piece
 - Drag down to soft drop
 - Tap the board to rotate
+- Press and hold still on the board for half a second to hard drop
 - Tap the hold preview to hold
 - Use the on-screen buttons for new game, continue and pause
 
@@ -125,7 +126,7 @@ The current contract and evidence live in [docs/](docs/), starting at [docs/READ
 
 The game is built the way safety-critical software is:
 
-- **Written requirements.** [REQUIREMENTS.md](docs/requirements.md) lists every behavior with an ID. Each test names the requirements it verifies, and a test fails the build if any requirement is untested or any test is untraced.
+- **Written requirements.** [requirements.md](docs/requirements.md) lists every behavior with an ID. Each test names the requirements it verifies, and a test fails the build if any requirement is untested or any test is untraced.
 - **Full coverage.** The unit tests run every line, branch and function of the game logic and the page script (`public/script.js`). `npm test` fails below 100%, so untested code cannot be added. Code that can never run is removed instead of left untested.
 - **Type checking.** TypeScript's strictest checks run over everything the browser loads, with the types written as comments in the JavaScript, so the page script needs no build step. `npm run typecheck` catches misspelled properties, wrong argument types and values that might be missing before any code runs.
 - **Mutation testing.** Stryker makes about a thousand small wrong changes to the game logic, one at a time (turning `<` into `<=`, deleting a line, flipping a condition), and runs the tests against each. Every one must make a test fail. Coverage shows the tests run every line; this shows they would notice if a line were wrong. The full run takes about 40 minutes. It runs weekly and on demand (`npm run test:mutation`, report in `reports/mutation/index.html`), and on every pull request that changes the game, its tests, the build, the tooling or the CI definitions: any such change mutates every game file. Other changes skip it.

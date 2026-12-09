@@ -24,7 +24,7 @@ name: Mutation testing on pull requests
 # plan job fails instead of guessing. The aggregate check at the end
 # stands for the whole matrix, so the merge rule can require one stable
 # check name and stay satisfied as game files are added or renamed
-# (D85). Mutation testing fails a pull
+# Mutation testing fails a pull
 # request if any mutant that can change behavior survives. The threshold
 # is stryker.config.json's (break at 100); mutants that make the tests
 # run too long count as caught, and the exclusions marked in the code

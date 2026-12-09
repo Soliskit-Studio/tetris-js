@@ -14,7 +14,7 @@ import {
 import { PlayerAction, GameState } from '../../public/game/gameState.js'
 import { createFakeScheduler } from '../helpers.js'
 
-void test('a fault after a confirmed New Game stops safely and keeps the old position string [D74, D75]', () => {
+void test('a fault after a confirmed New Game stops safely and keeps the old position string', () => {
   const storage = createMemoryStorage()
   const real = createFakeScheduler()
   let boom = false
