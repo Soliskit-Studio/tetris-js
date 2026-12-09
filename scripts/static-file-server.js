@@ -9,34 +9,14 @@ import { pipeline } from 'node:stream/promises'
 // traversal outside the served root rejected.
 
 // Values verified against express.static (send 1.2.1, mime-types 3.0.2):
-// .svg and .xml carry no charset there, .webmanifest does.
+// .svg carries no charset there, .webmanifest does.
 const TYPES = new Map([
   ['.html', 'text/html'],
-  ['.htm', 'text/html'],
   ['.js', 'text/javascript'],
-  ['.mjs', 'text/javascript'],
   ['.css', 'text/css'],
-  ['.json', 'application/json'],
-  ['.map', 'application/json'],
   ['.png', 'image/png'],
-  ['.jpg', 'image/jpeg'],
-  ['.jpeg', 'image/jpeg'],
-  ['.gif', 'image/gif'],
-  ['.webp', 'image/webp'],
   ['.svg', 'image/svg+xml'],
-  ['.ico', 'image/vnd.microsoft.icon'],
-  ['.webmanifest', 'application/manifest+json'],
-  ['.xml', 'application/xml'],
-  ['.md', 'text/markdown'],
-  ['.txt', 'text/plain'],
-  ['.mp3', 'audio/mpeg'],
-  ['.ogg', 'audio/ogg'],
-  ['.wav', 'audio/wav'],
-  ['.mp4', 'video/mp4'],
-  ['.woff', 'font/woff'],
-  ['.woff2', 'font/woff2'],
-  ['.ttf', 'font/ttf'],
-  ['.wasm', 'application/wasm']
+  ['.webmanifest', 'application/manifest+json']
 ])
 
 /**
@@ -46,9 +26,7 @@ const TYPES = new Map([
 function contentTypeFor(file) {
   const type = TYPES.get(path.extname(file).toLowerCase())
   if (type === undefined) return 'application/octet-stream'
-  return type.startsWith('text/') ||
-    type === 'application/json' ||
-    type === 'application/manifest+json'
+  return type.startsWith('text/') || type === 'application/manifest+json'
     ? type + '; charset=utf-8'
     : type
 }
