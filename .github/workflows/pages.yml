@@ -113,6 +113,26 @@ jobs:
               print(name, stats[name])
               if stats[name]['unexpected'] or stats[name]['flaky']:
                   raise SystemExit(name + ' suite has failures')
+          def skipped(suite, path, found):
+              for spec in suite.get('specs', []):
+                  for test in spec['tests']:
+                      if test['status'] == 'skipped':
+                          found.append(' › '.join(['[' + test['projectName'] + ']', 'e2e/' + spec['file']] + path + [spec['title']]))
+              for child in suite.get('suites', []):
+                  skipped(child, path + [child['title']], found)
+          with open(f'{temp}/source-report.json') as handle:
+              source_report = json.load(handle)
+          found = []
+          for top in source_report['suites']:
+              skipped(top, [], found)
+          with open('e2e/expected-skips.txt') as handle:
+              expected = [line.rstrip('\n') for line in handle if line.strip()]
+          if sorted(found) != sorted(expected):
+              for name in sorted(set(found) - set(expected)):
+                  print('skipped but not in e2e/expected-skips.txt: ' + name)
+              for name in sorted(set(expected) - set(found)):
+                  print('in e2e/expected-skips.txt but not skipped: ' + name)
+              raise SystemExit('the skipped browser tests differ from e2e/expected-skips.txt')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               for key, value in {'expected': stats['source']['expected'], 'skipped': stats['source']['skipped'], 'delivery_passed': stats['delivery']['expected'], 'delivery_skipped': stats['delivery']['skipped']}.items():
                   output.write(f'{key}={value}\n')
@@ -120,7 +140,7 @@ jobs:
 
   # Final gate. Fails unless the test job succeeded, the unit tests and the
   # browser tests each ran at least one test. Unit tests may skip none. The
-  # browser tests may skip at most 30: the tests that skip by design on
+  # browser tests may skip at most 31: the tests that skip by design on
   # projects where they do not apply (see test.skip in e2e/*.spec.js).
   # It does not cover the mutation check.
   suites-ran:

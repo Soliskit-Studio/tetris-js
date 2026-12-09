@@ -15,6 +15,7 @@
 [desktop] › e2e/touch.spec.js › after pushing into a wall, dragging back responds within a cell [INP-5]
 [desktop] › e2e/touch.spec.js › dragging down soft drops one row per cell dragged [INP-5] [PLY-3]
 [desktop] › e2e/touch.spec.js › dragging sideways moves one column per cell dragged [INP-5]
+[desktop] › e2e/touch.spec.js › holding the board still drops and locks the piece, and the lift is not a tap [INP-5]
 [desktop] › e2e/touch.spec.js › if Safari zooms in anyway, its gestures are let through so the player can zoom back out [DSP-4]
 [desktop] › e2e/touch.spec.js › tapping the board rotates the piece, even with a little finger wobble [INP-5]
 [desktop] › e2e/touch.spec.js › tapping the hold box holds the piece [INP-5] [PLY-7]
