@@ -43,7 +43,7 @@ const TYPES = new Map([
  * @param {string} file file name or path
  * @returns {string} Content-Type value including charset for text types
  */
-export function contentTypeFor(file) {
+function contentTypeFor(file) {
   const type = TYPES.get(path.extname(file).toLowerCase())
   if (type === undefined) return 'application/octet-stream'
   return type.startsWith('text/') ||

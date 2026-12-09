@@ -257,7 +257,7 @@ export function parseSession(text, { rows, columns }) {
 }
 
 // One atomic record owns publication. Position text is retained verbatim on withdrawal.
-export const SAVE_FORMAT = 'tetris-session-envelope'
+const SAVE_FORMAT = 'tetris-session-envelope'
 
 /** @param {string | null} text @returns {unknown} The parsed value; a missing save (null) reads as null. */
 export function parseUniqueJSON(text) {
