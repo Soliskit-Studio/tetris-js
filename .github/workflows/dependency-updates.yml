@@ -20,7 +20,7 @@ name: Dependency updates
 # their prefix). `npm outdated --all` feeds the summary report only.
 on:
   schedule:
-    - cron: "12 15 * * *"
+    - cron: '12 15 * * *'
   workflow_dispatch:
 
 permissions:
