@@ -1,6 +1,5 @@
 // Shared fakes for the input-controller tests: the browser globals the
-// controller reads and the fake manager it drives. Moved verbatim out of
-// inputController.test.js; behavior is unchanged.
+// controller reads and the fake manager it drives.
 
 import { GameState } from '../public/game/gameState.js'
 import { InputController } from '../public/game/inputController.js'

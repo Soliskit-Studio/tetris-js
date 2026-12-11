@@ -2,7 +2,6 @@
 // and lock it while the player thinks. Released at pause and game over, so
 // an idle game never keeps the screen awake. If the lock is unsupported or
 // refused (Low Power Mode, for example), the game plays on without it.
-// Moved verbatim out of script.js; behavior is unchanged.
 
 export function createWakeLock() {
   let wakeLockWanted = false

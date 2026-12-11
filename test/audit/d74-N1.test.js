@@ -1,9 +1,7 @@
 import { parseSavedRecord } from '../../public/game/session.js'
-// The settled N1 reading: a fault after a confirmed New Game stops the game
-// safely, the fault is recorded and reported, the old save stays withdrawn
-// and its serialized position is kept unchanged while availability metadata
-// is withdrawn (setting S2 is kept). The test also checks the recorded fault
-// report, dangling timers and the recovery path.
+// A fault after a confirmed New Game stops play, reports the fault, and
+// cancels timers. The old save remains unavailable, but its stored position
+// stays intact. The test also checks that the game can recover.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 

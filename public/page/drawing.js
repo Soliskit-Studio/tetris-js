@@ -1,5 +1,5 @@
 // Canvas drawing for the board and the piece previews, with the Display P3
-// vivid colors. Moved verbatim out of script.js; behavior is unchanged.
+// vivid colors.
 
 import { GameState } from '../game/gameState.js'
 

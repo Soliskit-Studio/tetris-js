@@ -2,7 +2,6 @@
 // drag down to soft drop, tap to rotate, hold still to hard drop.
 // The piece always stays on the grid and in step with the finger, and a
 // gesture only ever controls the piece that was falling when it started.
-// Moved verbatim out of script.js; behavior is unchanged.
 
 import { GameState, PlayerAction } from '../game/gameState.js'
 

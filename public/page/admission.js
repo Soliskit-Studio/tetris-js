@@ -1,6 +1,5 @@
 // Display preparation and tab admission: reserve the canvas color spaces,
-// then take the one-game-per-browser tab lock. Moved verbatim out of
-// script.js; behavior is unchanged.
+// then take the one-game-per-browser tab lock.
 
 /** @param {string} id */
 const element = (id) => /** @type {HTMLElement} */ (document.getElementById(id))

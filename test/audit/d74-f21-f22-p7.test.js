@@ -1,6 +1,3 @@
-// Read-only reproduction attempts for F21, F22, N1 and P7, and the kept
-// settings S10 and S11. Level is derived from the score, so the F22 check
-// sets the writable score field.
 import {
   parseSavedRecord,
   serializeSavedRecord
@@ -17,11 +14,8 @@ import { PlayerAction, GameState } from '../../public/game/gameState.js'
 import { createFakeScheduler, newGame } from '../helpers.js'
 import { parseJsonObject, present, remove } from '../json.js'
 
-// F21 is a Confirmed Defect at injected scope: the safety check accepts
-// a directly written board that is missing a row or cell. The todo mark keeps
-// CI green while the defect waits for its approved fix; the fix's pull request
-// removes the mark. The callback runs in full on every push, so the CI log
-// shows the defect record on each run.
+// Write each invalid board directly to confirm the invariant check rejects
+// a missing row or cell.
 void test('F21: the invariant check flags a board with a missing row or cell', () => {
   /** @type {Array<[string, (g: GameManager) => void]>} */
   const mutations = [
@@ -54,9 +48,8 @@ void test('F21: the invariant check flags a board with a missing row or cell', (
   }
 })
 
-// F22 closed as Not Reproduced: the requested gravity delay matched
-// the formula within the kept S10 tolerance (a billionth of a millisecond) at
-// levels 1 to 2,000.
+// Level is derived from score. Set the score for each level and allow a
+// billionth of a millisecond for floating-point rounding.
 void test('F22: the requested gravity delay matches the formula at levels 1 to 2000', () => {
   const { game } = newGame()
   for (let level = 1; level <= 2000; level++) {
@@ -70,9 +63,8 @@ void test('F22: the requested gravity delay matches the formula at levels 1 to 2
   }
 })
 
-// P7 closed as Rejected: the kept setting S11 judges a hand-edited
-// save only as valid or invalid. The recorded outcome stands as the settled
-// reading: the edited save loads, and the granted hold is accepted.
+// A hand-edited save is accepted if it is valid. Changing the saved hold
+// flag grants one more hold after loading.
 void test('P7: a hand-edited save granting one more hold is accepted after loading', () => {
   const storage = createMemoryStorage()
   const scheduler = createFakeScheduler()

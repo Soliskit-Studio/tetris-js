@@ -1,7 +1,7 @@
 // Drawing on demand. Draws only when something may have changed: the engine
 // reports every action and timer, and the page asks after storage changes
 // and drawing errors. In between the page sleeps instead of waking up every
-// frame. Moved verbatim out of script.js; behavior is unchanged.
+// frame.
 
 /** @typedef {import('../game/gameManager.js').GameManager} GameManager */
 /** @typedef {import('../game/tetromino.js').Tetromino} Tetromino */

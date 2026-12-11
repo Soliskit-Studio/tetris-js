@@ -1,7 +1,5 @@
 // Lock delay: the short grace between a piece coming to rest and locking in
 // place, with the limited resets that keep a piece from floating forever.
-// Moved verbatim out of gameManager.js; each function takes the manager,
-// calls its other members through it, and behavior is unchanged.
 
 import { GameState } from './gameState.js'
 import { isPlaying } from './gameLoop.js'

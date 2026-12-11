@@ -1,6 +1,5 @@
 // Shared helpers for the game-manager tests: stored-record readers, a board
-// snapshot, a landing drive and storage whose writes throw. Moved verbatim
-// out of gameManager.test.js; behavior is unchanged.
+// snapshot, a landing drive and storage whose writes throw.
 
 import assert from 'node:assert/strict'
 

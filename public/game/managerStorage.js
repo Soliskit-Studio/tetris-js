@@ -1,8 +1,6 @@
 // Storage boundary of the game engine: the game's own storage keys, the
 // shape checks a storage must pass, and every read and write of the high
-// score and the saved session. Moved verbatim out of gameManager.js; each
-// function takes the manager, calls its other members through it, and
-// behavior is unchanged.
+// score and the saved session.
 
 import { GameState, createBoard } from './gameState.js'
 import {

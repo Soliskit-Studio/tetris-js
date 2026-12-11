@@ -1,7 +1,5 @@
 // Gravity timing and fault containment of the game engine: the game loop,
 // the guard every way into the engine runs through, and the safe stop.
-// Moved verbatim out of gameManager.js; each function takes the manager,
-// calls its other members through it, and behavior is unchanged.
 
 import { GameState, UPCOMING_COUNT } from './gameState.js'
 import {
