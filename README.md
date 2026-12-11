@@ -81,6 +81,11 @@ Any controller with the standard mapping works through the Gamepad API.
 - Tap the hold preview to hold
 - Use the on-screen buttons for new game, continue and pause
 
+The game limits page zoom during play so quick taps rotate pieces without
+zooming the board. If Safari zooms in anyway or reloads the page already
+zoomed in, pinch or double-tap to zoom back out. This is the behavior described
+by [DSP-4 in the requirements](docs/requirements.md#display).
+
 ## Project Structure
 
 ```
