@@ -165,3 +165,19 @@ void test('manifest icons exist, match their declared sizes and include a maskab
 void test('the service worker is registered with a relative path [APP-2] [APP-3]', () => {
   assert.match(read('script.js'), /serviceWorker\.register\('sw\.js'\)/)
 })
+
+void test('the board and next-piece canvases have accessible names [DSP-9]', () => {
+  const names = {
+    tetris: 'Game board',
+    next0: 'Next piece',
+    next1: 'Second upcoming piece',
+    next2: 'Third upcoming piece'
+  }
+  const canvasTags = flatHtml.match(/<canvas\b[^>]*>/g) ?? []
+  for (const [id, name] of Object.entries(names)) {
+    const canvas = canvasTags.find((tag) => tag.includes(`id="${id}"`))
+    assert.ok(canvas, `${id} canvas exists`)
+    assert.match(canvas, / role="img"/)
+    assert.ok(canvas.includes(` aria-label="${name}"`), `${id} canvas name`)
+  }
+})

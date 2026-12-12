@@ -133,6 +133,7 @@ The exception covers only those two skipped project runs. They are named in `e2e
 | DSP-6 | Pieces are drawn in the Display P3 color space using their usual color values, so they look more vivid on iPhone screens. Each canvas gets its drawing context as the page starts, so nothing else can change its color space first, and draws vivid colors only if it really is Display P3. Saved games keep the usual colors. |
 | DSP-7 | The screen stays on while playing. Pausing or game over lets it sleep again. If the system takes the wake lock back during play, the game asks for it again. If the wake lock is unsupported or refused, the game plays normally.                                                                                               |
 | DSP-8 | At game over the board shows only the locked blocks, with no falling piece, ghost, held or upcoming pieces, since a new game deals its own. So the page opens to an empty board. Once a game ends, Game Over shows over the board until a new game starts or a saved one is continued, and screen readers announce it.          |
+| DSP-9 | Assistive technology can identify the game board and the three upcoming-piece previews as images named Game board, Next piece, Second upcoming piece, and Third upcoming piece.                                                                                                                                                 |
 
 ## App
 

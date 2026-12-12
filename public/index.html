@@ -79,18 +79,24 @@
         <div class="next">
           <canvas
             id="next0"
+            role="img"
+            aria-label="Next piece"
             class="preview glass"
             width="120"
             height="120"
           ></canvas>
           <canvas
             id="next1"
+            role="img"
+            aria-label="Second upcoming piece"
             class="preview small glass"
             width="88"
             height="88"
           ></canvas>
           <canvas
             id="next2"
+            role="img"
+            aria-label="Third upcoming piece"
             class="preview small glass"
             width="88"
             height="88"
@@ -100,7 +106,13 @@
 
       <div class="board-area">
         <div class="board glass">
-          <canvas id="tetris" width="300" height="600"></canvas>
+          <canvas
+            id="tetris"
+            width="300"
+            height="600"
+            role="img"
+            aria-label="Game board"
+          ></canvas>
           <p
             id="gameOverMessage"
             class="board-message"
