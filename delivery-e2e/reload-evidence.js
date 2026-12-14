@@ -9,7 +9,8 @@
 // requests; it is still truncated to bound what an artifact can carry. The collector
 // changes nothing the page or test does: no interception, no injected
 // script, no cache-storage writes, no request blocking, no extra reload and
-// no new waits. The version check stays the first await after the reload.
+// no wait before the version check. After a failed check, record whether
+// admission reaches ready without retrying the assertion.
 import fs from 'node:fs'
 import { hash } from './helpers.js'
 
@@ -135,8 +136,33 @@ export function startReloadEvidence(host) {
         releaseTagPresent: state.releaseTag !== undefined,
         releaseTag: state.releaseTag === undefined ? null : state.releaseTag,
         readyState: state.readyState,
+        admission: state.admission,
         controller: state.controller
       })
+    },
+    async observeFailedAdmission(page) {
+      try {
+        let reachedReady = false
+        try {
+          const ready = await page.waitForFunction(
+            () => document.documentElement.dataset.tabAdmission === 'ready',
+            undefined,
+            { timeout: 1000 }
+          )
+          reachedReady = true
+          await ready.dispose()
+        } catch (error) {
+          if (!(error instanceof Error) || error.name !== 'TimeoutError')
+            throw error
+        }
+        const after = await page.evaluate(() => ({
+          admission: document.documentElement.dataset.tabAdmission ?? null,
+          releaseTag: window.__releaseTag ?? null
+        }))
+        record('after-failed-marker-check', { reachedReady, ...after })
+      } catch (error) {
+        record('after-failed-marker-check-error', { message: String(error) })
+      }
     },
     async finish(page, info) {
       for (const [event, listener] of listeners) page.off(event, listener)

@@ -236,10 +236,16 @@ for (const scope of ['/', '/nested/app/']) {
         const immediate = await page.evaluate(() => ({
           releaseTag: window.__releaseTag,
           readyState: document.readyState,
+          admission: document.documentElement.dataset.tabAdmission ?? null,
           controller: navigator.serviceWorker?.controller?.state ?? null
         }))
         evidence.immediate(immediate)
-        expect(immediate.releaseTag).toBe('A')
+        try {
+          expect(immediate.releaseTag).toBe('A')
+        } catch (error) {
+          await evidence.observeFailedAdmission(page)
+          throw error
+        }
         host.state.directory = b.dir
         host.state.corrupt = true
         const rejected = await page.evaluate(async () => {
