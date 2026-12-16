@@ -24,7 +24,8 @@ const files = {
   'img.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
   'site.webmanifest': '{"name":"fixture"}',
   'data.bin': 'unknown extension',
-  'empty.txt': ''
+  'empty.txt': '',
+  'revalidated.txt': 'first version'
 }
 for (const [name, content] of Object.entries(files)) {
   fs.writeFileSync(path.join(root, name), content)
@@ -226,6 +227,57 @@ void test('If-Modified-Since answers 304 only when the file is not newer [APP-3]
   })
   assert.equal(invalid.status, 200)
   await invalid.arrayBuffer()
+})
+
+void test('the entity tag takes precedence when both cache validators are sent [APP-3]', async (t) => {
+  const base = await startServer(t)
+  const url = base + '/app.js'
+  const first = await fetch(url)
+  assert.equal(first.status, 200)
+  const etag = first.headers.get('etag')
+  const lastModified = first.headers.get('last-modified')
+  assert.ok(etag)
+  assert.ok(lastModified)
+  await first.arrayBuffer()
+
+  const notModified = await fetch(url, {
+    headers: {
+      'if-none-match': etag,
+      'if-modified-since': new Date(0).toUTCString()
+    }
+  })
+  assert.equal(notModified.status, 304)
+  assert.equal(notModified.headers.get('etag'), etag)
+  assert.equal(await notModified.text(), '')
+
+  const modified = await fetch(url, {
+    headers: {
+      'if-none-match': '"another-version"',
+      'if-modified-since': lastModified
+    }
+  })
+  assert.equal(modified.status, 200)
+  assert.equal(await modified.text(), files['app.js'])
+})
+
+void test('a changed file returns new bytes to a client revalidating its cached copy [APP-3]', async (t) => {
+  const base = await startServer(t)
+  const file = 'revalidated.txt'
+  const url = base + '/' + file
+  const first = await fetch(url)
+  assert.equal(first.status, 200)
+  const etag = first.headers.get('etag')
+  assert.ok(etag)
+  assert.equal(await first.text(), files[file])
+
+  const content = 'a longer, updated version'
+  fs.writeFileSync(path.join(root, file), content)
+  const second = await fetch(url, { headers: { 'if-none-match': etag } })
+  assert.equal(second.status, 200)
+  const updatedTag = second.headers.get('etag')
+  assert.ok(updatedTag)
+  assert.notEqual(updatedTag, etag)
+  assert.equal(await second.text(), content)
 })
 
 void test('a directory without its trailing slash redirects, keeping the query [APP-3]', async (t) => {
