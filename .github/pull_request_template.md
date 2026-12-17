@@ -17,7 +17,7 @@ A checklist for change class, behavior, and safeguards.
 * [ ] **Bug Fix:** game code is brought back in line with an existing requirement. Which requirement, and which test failed before the fix?
 * [ ] **Intentional Change:** behavior is added, changed or removed. Which requirement entries changed in the same commit, and which tests now check them?
 * [ ] **Clarification:** requirement entries now describe behavior the game already has. Which entries, and which tests check them?
-* [ ] **No Class Needed:** no game code (`public/`) and no requirement entries change. The three rules still apply.
+* [ ] **No Class Needed:** no game code (`public/`) and no requirement entries change. The review questions still apply.
 
 ## Review questions
 
