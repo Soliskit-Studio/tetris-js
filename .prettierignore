@@ -1,5 +1,5 @@
 LICENSE.md
 .github/*
 !.github/workflows/
-.github/workflows/credit-identity.yml
+.github/workflows/byline.yml
 package-lock.json
