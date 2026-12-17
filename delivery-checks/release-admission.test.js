@@ -42,7 +42,7 @@ function simulatedPage(initial, next) {
   }
 }
 
-test('old immediate check fails while the same delayed admission passes the fixed check', async () => {
+test('old immediate check fails while the same delayed admission passes the fixed check [APP-2] [SAF-2]', async () => {
   const state = simulatedPage(
     { admission: 'pending' },
     { admission: 'ready', tag: 'A' }
@@ -61,7 +61,7 @@ test('old immediate check fails while the same delayed admission passes the fixe
 })
 
 for (const admission of ['blocked', 'error']) {
-  test(`terminal ${admission} fails even when a marker is present`, async () => {
+  test(`terminal ${admission} fails even when a marker is present [APP-2] [SAF-2]`, async () => {
     const state = simulatedPage(
       { admission: 'pending' },
       { admission, tag: 'A' }
@@ -75,7 +75,7 @@ for (const admission of ['blocked', 'error']) {
   })
 }
 
-test('admission timeout fails without reading the tag', async () => {
+test('admission timeout fails without reading the tag [APP-2] [SAF-2]', async () => {
   const state = simulatedPage({ admission: 'pending', tag: 'A' })
   await assert.rejects(
     assertAdmittedRelease(state.page, 'A'),
@@ -85,7 +85,7 @@ test('admission timeout fails without reading the tag', async () => {
 })
 
 for (const tag of [undefined, 'B']) {
-  test(`ready with ${String(tag)} fails the exact tag assertion`, async () => {
+  test(`ready with ${String(tag)} fails the exact tag assertion [APP-2] [SAF-2]`, async () => {
     const state = simulatedPage({ admission: 'ready', tag })
     await assert.rejects(
       assertAdmittedRelease(state.page, 'A'),
