@@ -14,6 +14,7 @@ import {
   cleanupAll
 } from './helpers.js'
 import { startReloadEvidence, writeReloadEvidence } from './reload-evidence.js'
+import { assertAdmittedRelease } from './release-admission.js'
 const receipt = {
   documentSha256: hash(fs.readFileSync('dist/index.html'))
 }
@@ -231,8 +232,8 @@ for (const scope of ['/', '/nested/app/']) {
         evidence.attach(page)
         await ready(page, host.base)
         evidence.navigation(await page.reload())
-        // The same immediate check, one evaluation as before, now also
-        // carrying the browser state the diagnostic needs.
+        // Keep the immediate evidence, including the pending state that made
+        // the old assertion race with asynchronous admission.
         const immediate = await page.evaluate(() => ({
           releaseTag: window.__releaseTag,
           readyState: document.readyState,
@@ -241,7 +242,7 @@ for (const scope of ['/', '/nested/app/']) {
         }))
         evidence.immediate(immediate)
         try {
-          expect(immediate.releaseTag).toBe('A')
+          await assertAdmittedRelease(page, 'A')
         } catch (error) {
           await evidence.observeFailedAdmission(page)
           throw error
@@ -271,7 +272,7 @@ for (const scope of ['/', '/nested/app/']) {
         const response = await page.reload()
         expect(response.fromServiceWorker()).toBe(true)
         expect(hash(await response.body())).toBe(a.receipt.documentSha256)
-        expect(await page.evaluate(() => window.__releaseTag)).toBe('A')
+        await assertAdmittedRelease(page, 'A')
       } catch (error) {
         primary = error
       } finally {
