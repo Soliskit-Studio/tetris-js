@@ -182,9 +182,17 @@ jobs:
                 done
               fi
             done
+            # The local server has the game's mutation gate too (QA-7). Its
+            # shard names start with "server-", so they never match a game
+            # file's name.
+            server_files=(index.js scripts/static-file-server.js)
+            for f in "${server_files[@]}"; do
+              git cat-file -e "$head_sha:$f" || { echo "Server file missing at the head: $f; failing closed."; exit 1; }
+              entries+=("$(jq -n -c --arg f "$f" --arg n "server-$(basename "$f" .js)" '{file: $f, name: $n}')")
+            done
             matrix=$(jq -n -c --args '{include: [$ARGS.positional[] | fromjson]}' "${entries[@]}")
             echo "files=$matrix" >> "$GITHUB_OUTPUT"
-            echo "Full sweep: ${#game_files[@]} game files in ${#entries[@]} shards."
+            echo "Full sweep: ${#game_files[@]} game files and ${#server_files[@]} server files in ${#entries[@]} shards."
           else
             echo "files={\"include\":[]}" >> "$GITHUB_OUTPUT"
             echo "Zero mutation targets: no changed path is in the critical definition; the ordinary checks run separately."

@@ -84,6 +84,36 @@ void test('npm test enforces 100% coverage of the page script [QA-3]', () => {
   assert.ok(script.includes('--test-coverage-include="public/script.js"'))
 })
 
+void test('the local server has the coverage and mutation gates of the game logic [QA-7]', () => {
+  const serverFiles = ['index.js', 'scripts/static-file-server.js']
+  const script = jsonString(jsonObject(readJson('package.json').scripts).test)
+  for (const file of serverFiles) {
+    assert.ok(script.includes(`--test-coverage-include="${file}"`), file)
+  }
+  const config = readJson('stryker.config.json')
+  assert.ok(Array.isArray(config.mutate))
+  const command = jsonString(jsonObject(config.commandRunner).command)
+  for (const file of serverFiles) {
+    assert.ok(config.mutate.includes(file), file)
+  }
+  for (const testFile of [
+    'test/staticFileServer.test.js',
+    'test/server.test.js'
+  ]) {
+    assert.ok(command.includes(testFile), testFile)
+  }
+  for (const workflow of ['mutation.yml', 'mutation-pr.yml']) {
+    const text = fs.readFileSync(
+      path.join(root, '.github/workflows', workflow),
+      'utf8'
+    )
+    assert.ok(
+      text.includes('server_files=(index.js scripts/static-file-server.js)'),
+      workflow
+    )
+  }
+})
+
 void test('the browser tests run in WebKit at iPhone size [QA-4]', () => {
   const config = fs.readFileSync(
     path.join(root, 'playwright.config.js'),
@@ -153,7 +183,11 @@ void test('the code the browser loads is type checked in strict mode, in CI [QA-
 
 void test('mutation testing must leave no mutant alive, and runs weekly and on pull requests in CI [QA-6]', () => {
   const config = readJson('stryker.config.json')
-  assert.deepEqual(config.mutate, ['public/game/**/*.js'])
+  assert.deepEqual(config.mutate, [
+    'public/game/**/*.js',
+    'scripts/static-file-server.js',
+    'index.js'
+  ])
   assert.equal(jsonObject(config.thresholds).break, 100)
   const command = jsonString(jsonObject(config.commandRunner).command)
   assert.match(command, /^exec node --test --test-isolation=none /)

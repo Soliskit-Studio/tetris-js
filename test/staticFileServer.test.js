@@ -8,10 +8,17 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import http from 'node:http'
+import { syncBuiltinESMExports } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import stream from 'node:stream'
-import { requestPath, serveStatic } from '../scripts/static-file-server.js'
+import streamPromises from 'node:stream/promises'
+import {
+  createRequestHandler,
+  requestPath,
+  serveStatic,
+  serverSettings
+} from '../scripts/static-file-server.js'
 
 // A fixture root with one file per served content type, an empty file, a
 // directory with an index and one without.
@@ -33,6 +40,14 @@ for (const [name, content] of Object.entries(files)) {
 fs.mkdirSync(path.join(root, 'sub'))
 fs.writeFileSync(path.join(root, 'sub', 'index.html'), '<h1>sub</h1>')
 fs.mkdirSync(path.join(root, 'noindex'))
+fs.mkdirSync(path.join(root, 'sub', 'inner'))
+fs.writeFileSync(
+  path.join(root, 'sub', 'inner', 'index.html'),
+  '<h1>inner</h1>'
+)
+fs.writeFileSync(path.join(root, '.env'), 'SECRET=1')
+fs.mkdirSync(path.join(root, '.hidden'))
+fs.writeFileSync(path.join(root, '.hidden', 'page.html'), '<h1>hidden</h1>')
 
 /** @param {import('node:test').TestContext} t */
 async function startServer(t) {
@@ -363,4 +378,316 @@ void test('an unexpected stream failure rejects instead of being swallowed [APP-
       message: 'disk gone'
     }
   )
+})
+
+void test('a target that is not valid percent-encoding answers 404 [APP-3]', async () => {
+  const response = await serve('/%E0%A4%A')
+  assert.equal(response.status, 404)
+  assert.equal(response.body.toString(), 'Cannot GET /%E0%A4%A')
+})
+
+void test('a target with an encoded NUL answers 404 [APP-3]', async () => {
+  assert.equal((await serve('/index%00.html')).status, 404)
+})
+
+void test('a target that climbs above the served folder answers 404 [APP-3]', async () => {
+  for (const pathname of [
+    '/../index.html',
+    '/sub/../../index.html',
+    '/%2e%2e/index.html'
+  ]) {
+    assert.equal((await serve(pathname)).status, 404, pathname)
+  }
+})
+
+void test('a target that climbs and comes back stays inside the served folder [APP-3]', async () => {
+  const response = await serve('/sub/../style.css')
+  assert.equal(response.status, 200)
+  assert.equal(response.body.toString(), files['style.css'])
+})
+
+void test('dotfiles and files in dot folders answer 404 [APP-3]', async () => {
+  for (const pathname of [
+    '/.env',
+    '/.hidden/page.html',
+    '/sub/../.env',
+    '/%2Eenv'
+  ]) {
+    assert.equal((await serve(pathname)).status, 404, pathname)
+  }
+})
+
+void test('a file that cannot be opened answers 404, even as root [APP-3]', async (t) => {
+  const openSync = t.mock.method(fs, 'openSync', () => {
+    throw Object.assign(new Error('EACCES: permission denied'), {
+      code: 'EACCES'
+    })
+  })
+  const response = await serve('/style.css')
+  assert.equal(openSync.mock.callCount(), 1)
+  assert.equal(response.status, 404)
+  assert.equal(response.body.toString(), 'Cannot GET /style.css')
+})
+
+void test('serverSettings serves dist by default and public for source tests [APP-3]', () => {
+  const base = path.join(os.tmpdir(), 'app')
+  assert.deepEqual(serverSettings(['node', 'index.js'], {}, base), {
+    port: 4000,
+    root: path.join(base, 'dist')
+  })
+  assert.deepEqual(
+    serverSettings(
+      ['node', 'index.js', '--source-test'],
+      { PORT: '8123' },
+      base
+    ),
+    { port: '8123', root: path.join(base, 'public') }
+  )
+  assert.equal(serverSettings([], { PORT: '' }, base).port, 4000)
+})
+
+/**
+ * Calls the request handler with a mock pair and waits for it to finish.
+ * @param {string} root
+ * @param {string | undefined} url
+ * @returns {Promise<MockResponse>}
+ */
+async function handle(root, url) {
+  const response = new MockResponse()
+  const finished = new Promise((resolve) => {
+    response.on('finish', resolve)
+  })
+  createRequestHandler(root)(
+    /** @type {import('node:http').IncomingMessage} */ (
+      /** @type {unknown} */ (mockRequest('GET', url))
+    ),
+    asResponse(response)
+  )
+  await finished
+  return response
+}
+
+void test('the request handler serves a parsable target from its folder [APP-3]', async () => {
+  const response = await handle(root, '/style.css?v=2')
+  assert.equal(response.status, 200)
+  assert.equal(response.body.toString(), files['style.css'])
+})
+
+void test('the request handler answers 404 with no body for an unparsable target [APP-3]', async () => {
+  const response = await handle(root, 'http://:bad/')
+  assert.equal(response.status, 404)
+  assert.equal(response.body.length, 0)
+})
+
+void test('the request handler answers 500 and logs when serving fails before the headers [APP-3]', async (t) => {
+  const logged = t.mock.method(console, 'error', () => {})
+  t.mock.method(path, 'resolve', () => {
+    throw new Error('resolve exploded')
+  })
+  const response = await handle(root, '/style.css')
+  assert.equal(response.status, 500)
+  assert.equal(response.body.length, 0)
+  assert.equal(logged.mock.callCount(), 1)
+  const [call] = logged.mock.calls
+  const [logged0] = /** @type {unknown[]} */ (call.arguments)
+  assert.ok(logged0 instanceof Error)
+  assert.equal(logged0.message, 'resolve exploded')
+})
+
+void test('the request handler only ends the response when serving fails after the headers [APP-3]', async (t) => {
+  const logged = t.mock.method(console, 'error', () => {})
+  const response = new MockResponse()
+  response._write = (
+    /** @type {Buffer} */ _chunk,
+    /** @type {string} */ _encoding,
+    /** @type {(error?: Error) => void} */ callback
+  ) => {
+    callback(new Error('disk gone'))
+  }
+  let ended = 0
+  const end = response.end.bind(response)
+  response.end = /** @type {typeof response.end} */ (
+    (/** @type {unknown[]} */ ...args) => {
+      ended += 1
+      return end(.../** @type {[]} */ (args))
+    }
+  )
+  createRequestHandler(root)(
+    /** @type {import('node:http').IncomingMessage} */ (
+      /** @type {unknown} */ (mockRequest('GET', '/img.png'))
+    ),
+    asResponse(response)
+  )
+  await new Promise((resolve) => {
+    const wait = () => {
+      if (logged.mock.callCount() > 0) resolve(undefined)
+      else setImmediate(wait)
+    }
+    wait()
+  })
+  assert.equal(response.status, 200)
+  assert.equal(ended, 1)
+  const [call] = logged.mock.calls
+  const [logged0] = /** @type {unknown[]} */ (call.arguments)
+  assert.ok(logged0 instanceof Error)
+  assert.equal(logged0.message, 'disk gone')
+})
+
+void test('a resolved path outside the served folder answers 404, as a backslash climb resolves on Windows [APP-3]', async (t) => {
+  // On Windows path.join treats a backslash as a separator, so "\\..\\"
+  // passes the "/" checks and only the final folder check refuses it.
+  t.mock.method(path, 'join', (/** @type {string[]} */ ...parts) =>
+    path.win32.join(...parts).replaceAll('\\', '/')
+  )
+  // A real file just outside the folder, which the climb would reach.
+  const outside = root + '-outside.txt'
+  fs.writeFileSync(outside, 'outside')
+  t.after(() => {
+    fs.rmSync(outside)
+  })
+  const pathname = '/%5C..%5C' + path.basename(outside)
+  const response = await serve(pathname)
+  assert.equal(response.status, 404)
+  assert.equal(response.body.toString(), 'Cannot GET ' + pathname)
+})
+
+void test('If-Modified-Since answers 304 for the exact Last-Modified time [APP-3]', async (t) => {
+  const base = await startServer(t)
+  const first = await fetch(base + '/app.js')
+  const lastModified = String(first.headers.get('last-modified'))
+  await first.arrayBuffer()
+  const response = await fetch(base + '/app.js', {
+    headers: { 'if-modified-since': lastModified }
+  })
+  assert.equal(response.status, 304)
+  await response.arrayBuffer()
+})
+
+void test('a 304 answer repeats the validators and caching headers [APP-3]', async () => {
+  const first = await serve('/app.js')
+  const etag = String(first.headers['ETag'])
+  const response = new MockResponse()
+  await serveStatic(
+    mockRequest('GET', '/app.js', { 'if-none-match': etag }),
+    asResponse(response),
+    root,
+    '/app.js'
+  )
+  assert.equal(response.status, 304)
+  assert.deepEqual(response.headers, {
+    ETag: etag,
+    'Last-Modified': first.headers['Last-Modified'],
+    'Cache-Control': 'public, max-age=0'
+  })
+  assert.equal(response.body.length, 0)
+})
+
+void test('a 404 answer is plain text with its length [APP-3]', async () => {
+  const response = await serve('/missing.js')
+  assert.equal(response.status, 404)
+  assert.deepEqual(response.headers, {
+    'Content-Type': 'text/plain; charset=UTF-8',
+    'Content-Length': Buffer.byteLength('Cannot GET /missing.js')
+  })
+})
+
+void test('HEAD and zero-byte files answer without opening the file [APP-3]', async (t) => {
+  const openSync = t.mock.method(fs, 'openSync')
+  const head = new MockResponse()
+  await serveStatic(
+    mockRequest('HEAD', '/style.css'),
+    asResponse(head),
+    root,
+    '/style.css'
+  )
+  assert.equal(head.status, 200)
+  assert.equal(head.headers['Content-Length'], files['style.css'].length)
+  assert.equal(head.body.length, 0)
+  const empty = await serve('/empty.txt')
+  assert.equal(empty.status, 200)
+  assert.equal(empty.body.length, 0)
+  assert.equal(openSync.mock.callCount(), 0)
+  assert.equal((await serve('/style.css')).status, 200)
+  assert.equal(openSync.mock.callCount(), 1)
+})
+
+void test('a file that grows while it is sent gives only the announced bytes [APP-3]', async (t) => {
+  const growing = path.join(root, 'growing.txt')
+  fs.writeFileSync(growing, 'before')
+  t.after(() => {
+    fs.rmSync(growing)
+  })
+  const openSync = fs.openSync
+  t.mock.method(
+    fs,
+    'openSync',
+    (/** @type {Parameters<typeof fs.openSync>} */ ...args) => {
+      const fd = openSync(...args)
+      fs.appendFileSync(growing, ' and after')
+      return fd
+    }
+  )
+  const response = await serve('/growing.txt')
+  assert.equal(response.status, 200)
+  assert.equal(response.headers['Content-Length'], 'before'.length)
+  assert.equal(response.body.toString(), 'before')
+})
+
+void test('a response that is already closed resolves without sending [APP-3]', async () => {
+  const response = new MockResponse()
+  response.destroy()
+  await serveStatic(
+    mockRequest('GET', '/img.png'),
+    asResponse(response),
+    root,
+    '/img.png'
+  )
+  assert.equal(response.status, 200)
+  assert.equal(response.body.length, 0)
+})
+
+void test('a stat failure that is not a file system error rejects [APP-3]', async (t) => {
+  t.mock.method(fs, 'statSync', () => {
+    throw new TypeError('bad stat argument')
+  })
+  await assert.rejects(serve('/style.css'), { message: 'bad stat argument' })
+})
+
+void test('a directory redirect collapses only leading repeated slashes [APP-3]', async () => {
+  const cases = [
+    ['//sub', '/sub/'],
+    ['///sub', '/sub/'],
+    ['/sub//inner', '/sub//inner/']
+  ]
+  for (const [sent, location] of cases) {
+    const response = new MockResponse()
+    await serveStatic(
+      mockRequest('GET', sent),
+      asResponse(response),
+      root,
+      sent
+    )
+    assert.equal(response.status, 301, sent)
+    assert.equal(response.headers['Location'], location, sent)
+  }
+})
+
+void test('a response that cannot be piped to resolves without sending [APP-3]', async (t) => {
+  // Some Node versions report a closed response this way instead of as a
+  // premature close; both mean the client is gone.
+  t.mock.method(streamPromises, 'pipeline', () =>
+    Promise.reject(
+      Object.assign(new Error('Cannot pipe to a closed stream'), {
+        code: 'ERR_STREAM_UNABLE_TO_PIPE'
+      })
+    )
+  )
+  syncBuiltinESMExports()
+  t.after(() => {
+    t.mock.restoreAll()
+    syncBuiltinESMExports()
+  })
+  const response = await serve('/img.png')
+  assert.equal(response.status, 200)
+  assert.equal(response.body.length, 0)
 })

@@ -81,15 +81,10 @@ function isFresh(request, etag, stats) {
           candidate === '*' || candidate === etag || candidate === etag.slice(2) // strong form of the weak tag
       )
   }
-  const modifiedSince = request.headers['if-modified-since']
-  if (modifiedSince !== undefined) {
-    const since = Date.parse(modifiedSince)
-    // Compare at the precision Last-Modified was sent with, as fresh() did.
-    return (
-      !Number.isNaN(since) && Date.parse(stats.mtime.toUTCString()) <= since
-    )
-  }
-  return false
+  // A missing or invalid date parses as NaN, which never compares as fresh.
+  const since = Date.parse(String(request.headers['if-modified-since']))
+  // Compare at the precision Last-Modified was sent with, as fresh() did.
+  return Date.parse(stats.mtime.toUTCString()) <= since
 }
 
 /**
@@ -108,13 +103,14 @@ function resolveInside(root, pathname) {
   if (decoded.includes('\0')) return null
   // Like send: a path that climbs above the root is refused, not clamped.
   if (path.posix.normalize('./' + decoded).split('/')[0] === '..') return null
-  const relative = path.posix.normalize(decoded).replace(/^\/+/, '')
+  const relative = path.posix.normalize(decoded)
   // express.static ignores dotfiles by default; keep that.
   if (relative.split('/').some((segment) => segment.startsWith('.'))) {
     return null
   }
+  // The request path starts with "/", so this is root itself or below it.
   const absolute = path.join(root, relative)
-  if (absolute !== root && !absolute.startsWith(root + path.sep)) return null
+  if (!absolute.startsWith(root + path.sep)) return null
   return absolute
 }
 
@@ -153,9 +149,14 @@ export async function serveStatic(request, response, root, pathname) {
   }
   const stat = (/** @type {string} */ target) => {
     try {
-      return fs.statSync(target, { throwIfNoEntry: false })
-    } catch {
-      return undefined // ENOTDIR, EINVAL: treat as absent, like send does
+      return fs.statSync(target)
+    } catch (error) {
+      // ENOENT, ENOTDIR, ENAMETOOLONG: treat as absent, like send does.
+      // Anything that is not a file system error is a fault, not a 404.
+      if (/** @type {NodeJS.ErrnoException} */ (error).syscall === undefined) {
+        throw error
+      }
+      return undefined
     }
   }
   let stats = stat(absolute)
@@ -164,11 +165,12 @@ export async function serveStatic(request, response, root, pathname) {
     // serve-static did; this also redirects a bare mount path ("/nested/app").
     const sent = requestPath(request) ?? pathname
     if (!sent.endsWith('/')) {
-      const queryIndex = request.url?.indexOf('?') ?? -1
+      // request.url is set here: without one the sent path is "/".
+      const queryIndex = String(request.url).indexOf('?')
       const query =
         queryIndex === -1 ? '' : String(request.url).slice(queryIndex)
       // Collapse leading slashes so the Location is never "//host/...".
-      const location = (sent + '/').replace(/^\/+/, '/') + query
+      const location = sent.replace(/^\/{2,}/, '/') + '/' + query
       response.writeHead(301, { Location: location })
       response.end()
       return
@@ -221,12 +223,49 @@ export async function serveStatic(request, response, root, pathname) {
     // when the client goes away; send did both.
     await pipeline(source, response)
   } catch (error) {
-    source.destroy()
+    // pipeline() has already destroyed the file stream.
     const code = /** @type {NodeJS.ErrnoException} */ (error).code
     if (
       code !== 'ERR_STREAM_PREMATURE_CLOSE' &&
       code !== 'ERR_STREAM_UNABLE_TO_PIPE'
     )
       throw error
+  }
+}
+
+/**
+ * Port and served directory for the local server.
+ * @param {string[]} argv process arguments
+ * @param {NodeJS.ProcessEnv} env process environment
+ * @param {string} base directory that holds public/ and dist/
+ * @returns {{ port: string | number, root: string }}
+ */
+export function serverSettings(argv, env, base) {
+  // Source testing is explicit and separate from the default built delivery.
+  const directory = argv.includes('--source-test') ? 'public' : 'dist'
+  return { port: env.PORT || 4000, root: path.join(base, directory) }
+}
+
+/**
+ * Request listener that serves root, for http.createServer.
+ * @param {string} root absolute directory to serve
+ * @returns {import('node:http').RequestListener}
+ */
+export function createRequestHandler(root) {
+  return (request, response) => {
+    const pathname = requestPath(request)
+    if (pathname === null) {
+      // 404 for an unparsable target. Express matched, except on an
+      // absolute-form target with an invalid port, which it served (200).
+      response.writeHead(404).end()
+      return
+    }
+    serveStatic(request, response, root, pathname).catch(
+      (/** @type {unknown} */ error) => {
+        console.error(error)
+        if (!response.headersSent) response.writeHead(500)
+        response.end()
+      }
+    )
   }
 }

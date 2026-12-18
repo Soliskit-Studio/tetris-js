@@ -76,3 +76,23 @@ void test('the server answers 404 for files that do not exist [APP-3]', async (t
     assert.equal((await fetch(base + path)).status, 404, path)
   }
 })
+
+void test('the server exits normally when it is stopped [APP-3]', async () => {
+  const port = await freePort()
+  const child = spawn(process.execPath, [serverFile, '--source-test'], {
+    env: { ...process.env, PORT: String(port) }
+  })
+  await new Promise((resolve) => {
+    child.stdout.on('data', (/** @type {Buffer | string} */ chunk) => {
+      if (String(chunk).includes('running on port')) resolve(undefined)
+    })
+  })
+  /** @type {Promise<[number | null, NodeJS.Signals | null]>} */
+  const exited = new Promise((resolve) => {
+    child.on('exit', (code, signal) => {
+      resolve([code, signal])
+    })
+  })
+  child.kill('SIGTERM')
+  assert.deepEqual(await exited, [0, null])
+})
