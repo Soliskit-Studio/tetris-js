@@ -72,18 +72,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          push_branch() {
-            auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-            echo "::add-mask::$auth"
-            header="http.https://github.com/.extraheader=AUTHORIZATION: basic $auth"
-            # Each run attempt names its own branches, so an existing branch
-            # means something is wrong. Refuse it, never a force push.
-            if git -c "$header" ls-remote --exit-code --heads origin "$1" >/dev/null 2>&1; then
-              echo "ref already exists: refs/heads/$1" >&2
-              exit 1
-            fi
-            git -c "$header" push origin "$1:refs/heads/$1"
-          }
           # The commit identity, as Name <email>, from the BYLINE_IDENTITY variable
           identity_pattern='^([^<>]*[^<>[:space:]]) <([^<>[:space:]@]+@[^<>[:space:]@]+)>$'
           [[ "${BYLINE_IDENTITY:-}" =~ $identity_pattern ]] || {
@@ -113,7 +101,7 @@ jobs:
           How: bare npm update with save disabled; greatest versions satisfying all
           declared ranges; package.json untouched; no constraint overridden
           Tags: None"
-          push_branch "$BRANCH"
+          .github/scripts/push-branch.sh "$BRANCH"
           git checkout -
 
       - name: Classify direct updates against registry dist-tags
@@ -174,18 +162,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          push_branch() {
-            auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-            echo "::add-mask::$auth"
-            header="http.https://github.com/.extraheader=AUTHORIZATION: basic $auth"
-            # Each run attempt names its own branches, so an existing branch
-            # means something is wrong. Refuse it, never a force push.
-            if git -c "$header" ls-remote --exit-code --heads origin "$1" >/dev/null 2>&1; then
-              echo "ref already exists: refs/heads/$1" >&2
-              exit 1
-            fi
-            git -c "$header" push origin "$1:refs/heads/$1"
-          }
           [ -s direct-same-major.txt ] || exit 0
           # The commit identity, as Name <email>, from the BYLINE_IDENTITY variable
           identity_pattern='^([^<>]*[^<>[:space:]]) <([^<>[:space:]@]+@[^<>[:space:]@]+)>$'
@@ -242,6 +218,13 @@ jobs:
           if(diffs.length){console.error(diffs.join("\n"));process.exit(1);}
           console.log("post-diff guard ok: only intended spec changes, styles preserved");
           GUARD
+          # Clean-install verification: the checks install with `npm ci`, so the
+          # branch must pass it before it is published. A failure stops the
+          # step with nothing pushed, and the next run tries again.
+          if ! npm ci --ignore-scripts --no-audit --no-fund --loglevel=error; then
+            echo "clean npm ci fails with the same-major updates; not publishing branch"
+            exit 1
+          fi
           git add package.json package-lock.json
           git commit -m "Update direct dependencies to latest same-major versions
 
@@ -249,7 +232,7 @@ jobs:
           How: exact pinned installs computed from registry dist-tags;
           installed versions verified after install
           Tags: None"
-          push_branch "$BRANCH"
+          .github/scripts/push-branch.sh "$BRANCH"
           git checkout -
 
       - name: Track C - one branch per major direct update (exact pins)
@@ -260,18 +243,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          push_branch() {
-            auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-            echo "::add-mask::$auth"
-            header="http.https://github.com/.extraheader=AUTHORIZATION: basic $auth"
-            # Each run attempt names its own branches, so an existing branch
-            # means something is wrong. Refuse it, never a force push.
-            if git -c "$header" ls-remote --exit-code --heads origin "$1" >/dev/null 2>&1; then
-              echo "ref already exists: refs/heads/$1" >&2
-              exit 1
-            fi
-            git -c "$header" push origin "$1:refs/heads/$1"
-          }
           [ -s direct-major.txt ] || exit 0
           # The commit identity, as Name <email>, from the BYLINE_IDENTITY variable
           identity_pattern='^([^<>]*[^<>[:space:]]) <([^<>[:space:]@]+@[^<>[:space:]@]+)>$'
@@ -337,12 +308,8 @@ jobs:
               continue
             fi
             git add package.json package-lock.json
-            git commit -m "Update $pkg to latest major
-
-            Why: new major version available (daily inventory)
-            How: exact pinned install $spec; installed version verified
-            Tags: None"
-            push_branch "$BRANCH"
+            git commit -m "$(printf 'Update %s to latest major\n\nWhy: new major version available (daily inventory)\nHow: exact pinned install %s; installed version verified\nTags: None' "$pkg" "$spec")"
+            .github/scripts/push-branch.sh "$BRANCH"
             git checkout -
           done < direct-major.txt
 

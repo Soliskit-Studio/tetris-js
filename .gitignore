@@ -1,14 +1,19 @@
+# Shared by every Soliskit Studio repo
+.DS_Store
+__pycache__/
+*.pyc
+.ruff_cache/
+.env
+.env.*
+!.env.example
+
 node_modules/
 test-results/
 playwright-report/
 .npm
-.DS_Store
 coverage/
 reports/
 .stryker-tmp/
 dist/
 bundle.js
 bundle.js.map
-__pycache__/
-*.pyc
-

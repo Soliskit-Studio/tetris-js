@@ -9,12 +9,17 @@ name: Mutation testing
 # the exclusions marked in the code stay excluded.
 on:
   schedule:
-    - cron: '20 7 * * 6' # Saturdays 7:20 AM Los Angeles time
+    - cron: '35 10 * * 6' # Saturdays 10:35 AM Los Angeles time
       timezone: 'America/Los_Angeles'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# Runs wait for the one in progress instead of overlapping it.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 jobs:
   # List the game files at this ref; the mutation matrix below runs one
@@ -121,7 +126,7 @@ jobs:
         run: |
           set -euo pipefail
           jq -r '[.include[].name] | sort | .[]' <<< '${{ needs.plan.outputs.files }}' > expected.txt
-          ls done-*.txt | sed -e 's/^done-//' -e 's/\.txt$//' | sort -u > actual.txt
+          find . -maxdepth 1 -name 'done-*.txt' -printf '%f\n' | sed -e 's/^done-//' -e 's/\.txt$//' | sort -u > actual.txt
           if ! diff -u expected.txt actual.txt; then
             echo "The mutation matrix does not match the plan's expected shard set."
             exit 1

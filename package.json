@@ -17,6 +17,7 @@
     "test:mutation": "stryker run",
     "test:all": "npm run clean && npm run build && npm run typecheck && npm test && npm run test:delivery:unit && npm run test:e2e",
     "lint": "eslint . && node scripts/check-generated-release.mjs",
+    "format": "prettier --write .",
     "format:check": "prettier --check .",
     "build": "node scripts/build-release.mjs",
     "clean": "node scripts/clean-release.mjs",

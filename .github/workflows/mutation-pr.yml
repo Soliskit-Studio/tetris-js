@@ -335,12 +335,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node -e '
-            const r = JSON.parse(require("fs").readFileSync("reports/mutation/mutation.json", "utf8"));
-            const total = Object.values(r.files ?? {}).reduce((n, f) => n + (f.mutants?.length ?? 0), 0);
-            if (total === 0) { console.error("Vacuous shard: mutation report lists 0 mutants"); process.exit(1); }
-            console.log(`Report lists ${total} mutants.`);
-          '
+          node <<'NODE'
+          const r = JSON.parse(require("fs").readFileSync("reports/mutation/mutation.json", "utf8"));
+          const total = Object.values(r.files ?? {}).reduce((n, f) => n + (f.mutants?.length ?? 0), 0);
+          if (total === 0) { console.error("Vacuous shard: mutation report lists 0 mutants"); process.exit(1); }
+          console.log(`Report lists ${total} mutants.`);
+          NODE
       # Done-marker accounting, deliberately narrow: a marker attests that
       # a shard with this name finished successfully in some attempt of
       # this workflow run. overwrite keeps a re-run attempt able to
@@ -403,7 +403,7 @@ jobs:
         run: |
           set -euo pipefail
           jq -r '[.include[].name] | sort | .[]' <<< '${{ needs.plan.outputs.files }}' > expected.txt
-          ls done-*.txt | sed -e 's/^done-//' -e 's/\.txt$//' | sort -u > actual.txt
+          find . -maxdepth 1 -name 'done-*.txt' -printf '%f\n' | sed -e 's/^done-//' -e 's/\.txt$//' | sort -u > actual.txt
           if ! diff -u expected.txt actual.txt; then
             echo "The mutation matrix does not match the plan's expected shard set."
             exit 1
