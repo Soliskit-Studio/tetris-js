@@ -51,9 +51,16 @@ jobs:
           for f in "${game_files[@]}"; do
             [[ "$f" =~ ^public/game/[A-Za-z0-9_-]+\.js$ ]] || { echo "Unsupported game file name: $f; failing closed."; exit 1; }
           done
-          matrix=$(jq -n -c --args '{include: [$ARGS.positional[] | {file: ., name: (. | sub("^public/game/"; "") | rtrimstr(".js"))}]}' "${game_files[@]}")
+          # The local server has the game's mutation gate too (QA-7). Its
+          # shard names start with "server-", so they never match a game
+          # file's name.
+          server_files=(index.js scripts/static-file-server.js)
+          for f in "${server_files[@]}"; do
+            git cat-file -e "HEAD:$f" || { echo "Server file missing: $f; failing closed."; exit 1; }
+          done
+          matrix=$(jq -n -c --args '{include: [$ARGS.positional[] | {file: ., name: (if startswith("public/game/") then (sub("^public/game/"; "") | rtrimstr(".js")) else ("server-" + (split("/") | last | rtrimstr(".js"))) end)}]}' "${game_files[@]}" "${server_files[@]}")
           echo "files=$matrix" >> "$GITHUB_OUTPUT"
-          echo "${#game_files[@]} game files."
+          echo "${#game_files[@]} game files and ${#server_files[@]} server files."
   mutation:
     name: mutation (${{ matrix.name }})
     needs: plan
