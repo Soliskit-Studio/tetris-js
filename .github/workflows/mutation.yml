@@ -77,7 +77,7 @@ jobs:
         with:
           node-version-file: package.json
           cache: npm
-      - run: npm install --global npm@12.2.0
+      - run: npm install --global npm@12.2.3
       - run: npm ci
       - name: Mutate ${{ matrix.file }}
         run: npm run test:mutation -- --mutate "${{ matrix.file }}"
