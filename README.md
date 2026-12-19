@@ -7,10 +7,10 @@ uses plain JavaScript. A small Node server (`node:http`, no framework) serves it
 
 ## Run Locally
 
-Requires Node.js 26.13.0 and npm 12.2 or newer. Node 26 comes with npm 11, so the first command updates npm.
+Requires Node.js 26.15.1 and the npm version pinned in `package.json`. Node 26 comes with npm 11, so install the pinned npm before installing dependencies.
 
 ```sh
-npm install --global npm@12.2.0
+npm install --global "npm@$(node -p 'require("./package.json").engines.npm')"
 npm install
 npm run build
 npm start
