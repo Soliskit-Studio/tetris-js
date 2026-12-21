@@ -1,6 +1,6 @@
 // Keyboard: A/D move, W rotate, Z rotate counterclockwise, S soft drop,
 // Space hard drop, H hold, P or Esc pause, Enter new game, C continue. Arrow
-// keys are aliases for WASD.
+// keys are aliases for WASD. Enter on a selected button presses the button.
 // Gamepad (standard mapping): stick or directional pad moves and soft drops,
 // A or pad up drop, B or right shoulder rotate, left shoulder rotate
 // counterclockwise, X hold, Y continue, Menu/Start pause or new game,
@@ -168,6 +168,9 @@ export class InputController {
     const fresh = !this.heldKeys.has(event.code)
     if (!this.rememberKey(event, pressed)) return
     if (this.answerQuestionWithKey(event, key, pressed)) return
+    // Enter presses a selected button, as on any page, so a player who tabs
+    // to Continue gets Continue. Space stays the hard drop.
+    if (key === 'Enter' && document.activeElement?.tagName === 'BUTTON') return
 
     const handled =
       key === 'KeyA' ||

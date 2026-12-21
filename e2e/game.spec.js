@@ -611,6 +611,23 @@ test.describe('playing with the keyboard', () => {
     await expectLabel(page, 'Pause')
   })
 
+  test('Enter on the selected Continue button continues the saved game [INP-3] [STA-4]', async ({
+    page
+  }) => {
+    await page.goto('/')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Space')
+    await page.keyboard.press('KeyP')
+    await expectLabel(page, 'Resume')
+    const board = await boardCells(page)
+    await page.reload()
+    await expect(page.locator('#continueGameButton')).toBeVisible()
+    await page.locator('#continueGameButton').focus()
+    await page.keyboard.press('Enter')
+    await expectLabel(page, 'Resume')
+    await expect.poll(() => boardCells(page)).toEqual(board)
+  })
+
   test('a paused game transfers after its owning tab closes [STA-4] [DSP-5] [APP-7]', async ({
     page,
     context

@@ -49,6 +49,8 @@ export function setup(t) {
   const documentListeners = {}
   const fakeDocument = {
     hidden: false,
+    /** @type {{ tagName: string } | null} The focused element. */
+    activeElement: null,
     /**
      * @param {string} type
      * @param {() => void} listener
@@ -154,6 +156,10 @@ export function setup(t) {
       listener()
     })
   }
+  /** @param {string} tagName The kind of element to focus. */
+  const focus = (tagName) => {
+    fakeDocument.activeElement = { tagName }
+  }
   const showPage = () => {
     fakeDocument.hidden = false
     ;(documentListeners.visibilitychange ?? []).forEach((listener) => {
@@ -171,7 +177,8 @@ export function setup(t) {
     pads,
     frames,
     hidePage,
-    showPage
+    showPage,
+    focus
   }
 }
 

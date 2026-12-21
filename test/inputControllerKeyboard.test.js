@@ -52,6 +52,20 @@ void test('game keys stop the browser default, other keys do not [INP-3]', (t) =
   assert.equal(count(manager, PlayerAction.rotate), 1)
 })
 
+void test('Enter on a selected button presses the button, and Space still hard drops [INP-3]', (t) => {
+  const { manager, key, focus } = setup(t)
+  focus('BUTTON')
+  assert.equal(key('Enter').prevented, false, 'the browser presses the button')
+  assert.equal(key('Enter', false).prevented, false)
+  assert.equal(key('NumpadEnter').prevented, false)
+  assert.equal(key('Space').prevented, true)
+  assert.deepEqual(manager.actions, [PlayerAction.drop])
+  focus('CANVAS')
+  manager.actions = []
+  assert.equal(key('Enter').prevented, true, 'only a button takes Enter')
+  assert.deepEqual(manager.actions, [PlayerAction.newGame])
+})
+
 void test('keys held with Cmd, Ctrl or Alt are left to the browser [INP-3]', (t) => {
   const { manager, key } = setup(t)
   for (const modifier of ['metaKey', 'ctrlKey', 'altKey']) {
