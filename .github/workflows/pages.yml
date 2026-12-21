@@ -41,7 +41,7 @@ jobs:
         with:
           node-version-file: package.json
           cache: npm
-      - run: npm install --global npm@12.2.3
+      - run: .github/scripts/install-pinned-npm.sh
       - run: npm ci --ignore-scripts
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:

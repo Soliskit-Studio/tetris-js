@@ -237,7 +237,7 @@ jobs:
         with:
           node-version-file: package.json
           cache: npm
-      - run: npm install --global npm@12.2.3
+      - run: .github/scripts/install-pinned-npm.sh
       - run: npm ci
       - name: Verify line-range shards split the file exactly (AST check)
         if: contains(matrix.file, ':')
