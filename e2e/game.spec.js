@@ -592,56 +592,74 @@ test.describe('playing with the keyboard', () => {
     expect(await cellsOf(page, BOARD_COLOR)).toHaveLength(0)
   })
 
-  test('a paused game can be continued after reloading the page [STA-4] [DSP-5]', async ({
-    page
-  }) => {
-    await page.goto('/')
-    await page.keyboard.press('Enter')
-    await page.keyboard.press('Space')
-    await page.keyboard.press('KeyP')
-    await expectLabel(page, 'Resume')
-    const board = await boardCells(page)
-    await page.reload()
-    await expect(page.locator('#continueGameButton')).toBeVisible()
-    await expect(page.locator('#keyHint')).toContainText('C: Continue')
-    await page.locator('#continueGameButton').click()
-    await expectLabel(page, 'Resume')
-    await expect.poll(() => boardCells(page)).toEqual(board)
-    await page.locator('#playPauseButton').click()
-    await expectLabel(page, 'Pause')
-  })
-
-  test('Enter on the selected Continue button continues the saved game [INP-3] [STA-4]', async ({
-    page
-  }) => {
-    await page.goto('/')
-    await page.keyboard.press('Enter')
-    await page.keyboard.press('Space')
-    await page.keyboard.press('KeyP')
-    await expectLabel(page, 'Resume')
-    const board = await boardCells(page)
-    await page.reload()
-    await expect(page.locator('#continueGameButton')).toBeVisible()
-    await page.locator('#continueGameButton').focus()
-    await page.keyboard.press('Enter')
-    await expectLabel(page, 'Resume')
-    await expect.poll(() => boardCells(page)).toEqual(board)
-
-    const pauseButton = page.locator('#playPauseButton')
-    await pauseButton.evaluate((button) => {
-      let clicks = 0
-      button.addEventListener('click', () => {
-        button.setAttribute('data-clicks', String(++clicks))
-      })
+  test('a paused game can be continued by click or Enter after reloading [STA-4] [DSP-5] [INP-3]', async ({
+    page,
+    browser
+  }, testInfo) => {
+    await test.step('Continue and resume by click', async () => {
+      await page.goto('/')
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Space')
+      await page.keyboard.press('KeyP')
+      await expectLabel(page, 'Resume')
+      const board = await boardCells(page)
+      await page.reload()
+      await expect(page.locator('#continueGameButton')).toBeVisible()
+      await expect(page.locator('#keyHint')).toContainText('C: Continue')
+      await page.locator('#continueGameButton').click()
+      await expectLabel(page, 'Resume')
+      await expect.poll(() => boardCells(page)).toEqual(board)
+      await page.locator('#playPauseButton').click()
+      await expectLabel(page, 'Pause')
     })
-    await pauseButton.focus()
-    await page.keyboard.down('Enter')
-    await expectLabel(page, 'Pause')
-    await page.keyboard.down('Enter')
-    await page.keyboard.down('Enter')
-    await page.keyboard.up('Enter')
-    await expect(pauseButton).toHaveAttribute('data-clicks', '1')
-    await expectLabel(page, 'Pause')
+
+    await test.step('Continue and resume by Enter without repeat clicks', async () => {
+      const options = {}
+      for (const [key, value] of Object.entries(testInfo.project.use)) {
+        if (key !== 'browserName' && value !== undefined)
+          Reflect.set(options, key, value)
+      }
+      const keyboardContext = await browser.newContext(options)
+      try {
+        const page = await keyboardContext.newPage()
+        const waitForGame = () =>
+          page.waitForFunction(
+            () => document.documentElement.dataset.tabAdmission === 'ready'
+          )
+        await page.goto('/')
+        await waitForGame()
+        await page.keyboard.press('Enter')
+        await page.keyboard.press('Space')
+        await page.keyboard.press('KeyP')
+        await expectLabel(page, 'Resume')
+        const board = await boardCells(page)
+        await page.reload()
+        await waitForGame()
+        await expect(page.locator('#continueGameButton')).toBeVisible()
+        await page.locator('#continueGameButton').focus()
+        await page.keyboard.press('Enter')
+        await expectLabel(page, 'Resume')
+        await expect.poll(() => boardCells(page)).toEqual(board)
+
+        const pauseButton = page.locator('#playPauseButton')
+        await pauseButton.evaluate((button) => {
+          let clicks = 0
+          button.addEventListener('click', () => {
+            button.setAttribute('data-clicks', String(++clicks))
+          })
+        })
+        await pauseButton.focus()
+        await page.keyboard.down('Enter')
+        await expectLabel(page, 'Pause')
+        await page.keyboard.down('Enter')
+        await page.keyboard.down('Enter')
+        await page.keyboard.up('Enter')
+        await expect(pauseButton).toHaveAttribute('data-clicks', '1')
+        await expectLabel(page, 'Pause')
+      } finally {
+        await keyboardContext.close()
+      }
+    })
   })
 
   test('a paused game transfers after its owning tab closes [STA-4] [DSP-5] [APP-7]', async ({
