@@ -170,7 +170,10 @@ export class InputController {
     if (this.answerQuestionWithKey(event, key, pressed)) return
     // Enter presses a selected button, as on any page, so a player who tabs
     // to Continue gets Continue. Space stays the hard drop.
-    if (key === 'Enter' && document.activeElement?.tagName === 'BUTTON') return
+    if (key === 'Enter' && document.activeElement?.tagName === 'BUTTON') {
+      if (event.repeat) event.preventDefault()
+      return
+    }
 
     const handled =
       key === 'KeyA' ||

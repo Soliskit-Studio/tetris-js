@@ -626,6 +626,22 @@ test.describe('playing with the keyboard', () => {
     await page.keyboard.press('Enter')
     await expectLabel(page, 'Resume')
     await expect.poll(() => boardCells(page)).toEqual(board)
+
+    const pauseButton = page.locator('#playPauseButton')
+    await pauseButton.evaluate((button) => {
+      let clicks = 0
+      button.addEventListener('click', () => {
+        button.setAttribute('data-clicks', String(++clicks))
+      })
+    })
+    await pauseButton.focus()
+    await page.keyboard.down('Enter')
+    await expectLabel(page, 'Pause')
+    await page.keyboard.down('Enter')
+    await page.keyboard.down('Enter')
+    await page.keyboard.up('Enter')
+    await expect(pauseButton).toHaveAttribute('data-clicks', '1')
+    await expectLabel(page, 'Pause')
   })
 
   test('a paused game transfers after its owning tab closes [STA-4] [DSP-5] [APP-7]', async ({

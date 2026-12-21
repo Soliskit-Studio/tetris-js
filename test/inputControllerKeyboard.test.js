@@ -56,6 +56,7 @@ void test('Enter on a selected button presses the button, and Space still hard d
   const { manager, key, focus } = setup(t)
   focus('BUTTON')
   assert.equal(key('Enter').prevented, false, 'the browser presses the button')
+  assert.equal(key('Enter', true, { repeat: true }).prevented, true)
   assert.equal(key('Enter', false).prevented, false)
   assert.equal(key('NumpadEnter').prevented, false)
   assert.equal(key('Space').prevented, true)
