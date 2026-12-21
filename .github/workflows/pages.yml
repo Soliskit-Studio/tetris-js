@@ -178,6 +178,6 @@ jobs:
           check unit "$RESULT" "$UNIT_TESTS" "$UNIT_SKIPPED" 0
           check source-browser "$RESULT" "$E2E_EXPECTED" "$E2E_SKIPPED" 31
           check delivery-browser "$RESULT" "$DELIVERY_PASSED" "$DELIVERY_SKIPPED" 0
-          [ "$E2E_EXPECTED" = 422 ] && [ "$E2E_SKIPPED" = 31 ] || fail=1
+          [ "$E2E_EXPECTED" = 425 ] && [ "$E2E_SKIPPED" = 31 ] || fail=1
           [ "$DELIVERY_PASSED" = 42 ] && [ "$DELIVERY_SKIPPED" = 0 ] || fail=1
           exit "$fail"
