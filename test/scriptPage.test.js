@@ -192,6 +192,7 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   assert.equal(el('menuControls').hidden, false)
   assert.equal(el('keyHint').textContent, 'Return: New Game    P: Resume')
   assert.equal(el('playPauseButton').getAttribute('aria-label'), 'Resume')
+  assert.equal(el('announcer').textContent, 'Paused')
   assert.equal(page.sentinels.length > 0, true)
 
   // New Game while paused asks first; the question owns the keys.
@@ -392,6 +393,7 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   page.fireDocument('visibilitychange')
   key(page, 'KeyP') // resume
   page.raf.flush()
+  assert.equal(el('announcer').textContent, '')
 
   // The system taking the wake lock back asks for it again.
   assert.ok(page.pendingWakeLockRequests.length > 0)
@@ -421,7 +423,10 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   }
   assert.equal(el('playPauseButton').hidden, true) // game over hides it
   assert.equal(el('gameOverMessage').textContent, 'Game Over')
-  assert.equal(el('announcer').textContent, 'Game Over')
+  assert.equal(
+    el('announcer').textContent,
+    `Game Over. ${el('score').textContent}`
+  )
   assert.equal(el('menuControls').hidden, false)
 
   // A fresh game clears the game over message.

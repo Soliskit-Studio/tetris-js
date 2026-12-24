@@ -59,8 +59,17 @@ export function createControls({
     gameOverMessage.hidden = !message
     gameOverMessage.textContent = message
     gameOverMessage.classList.toggle('engine-fault', isEngineFault())
-    // Only update changed text, so repeated checks do not repeat announcements.
-    if (announcer.textContent !== message) announcer.textContent = message
+    // Screen readers also hear the final score and a pause. Only update
+    // changed text, so repeated checks do not repeat announcements.
+    const announcement = isEngineFault()
+      ? internalErrorMessage
+      : gameEnded
+        ? `Game Over. Score: ${String(gameManager.score)}`
+        : paused
+          ? 'Paused'
+          : ''
+    if (announcer.textContent !== announcement)
+      announcer.textContent = announcement
     // New Game also gives up a paused game, once confirmed; Continue only
     // follows game over.
     menuControls.hidden = !isGameOver && !paused
