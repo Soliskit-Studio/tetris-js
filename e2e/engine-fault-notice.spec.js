@@ -176,7 +176,10 @@ for (const recovery of ['New Game', 'Continue']) {
       { recovery, saved: savedGame({ piece: PieceColors.purple }) }
     )
     await expect(page.locator('#gameOverMessage')).toBeHidden()
-    await expect(page.locator('#announcer')).toHaveText('')
+    // A continued game opens paused, so the announcement says so.
+    await expect(page.locator('#announcer')).toHaveText(
+      recovery === 'Continue' ? 'Paused' : ''
+    )
     expect(
       await page.evaluate(() => {
         const game = window.testGame

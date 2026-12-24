@@ -128,7 +128,9 @@ test.describe('start and game over', () => {
     await expect(page.locator('#gameOverMessage')).toBeVisible()
     await expect(page.locator('#gameOverMessage')).toHaveText('Game Over')
     // Screen readers hear it from the status message, not the overlay.
-    await expect(page.locator('#announcer')).toHaveText('Game Over')
+    await expect(page.locator('#announcer')).toHaveText(
+      /^Game Over\. Score: \d+$/
+    )
     await expect(page.locator('#gameOverMessage')).toHaveAttribute(
       'aria-hidden',
       'true'
