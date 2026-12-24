@@ -344,6 +344,11 @@ function togglePauseFromButton() {
 }
 
 activateOnTap(playPauseButton, togglePauseFromButton)
+// As with the hold box, a click leaves focus where it was. Enter would press
+// a focused Pause or Resume again instead of keeping its game action.
+playPauseButton.addEventListener('mousedown', (event) => {
+  event.preventDefault()
+})
 
 // Matches the scenePhase handler: pause when the page is hidden.
 document.addEventListener('visibilitychange', () => {

@@ -315,6 +315,13 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   page.raf.flush()
   assert.equal(el('playPauseButton').getAttribute('aria-label'), 'Pause')
 
+  // Neither control takes focus from a click, so Enter keeps its game action.
+  for (const control of [held, playPause]) {
+    const press = pageEvent('mousedown')
+    fire(control, press)
+    assert.equal(press.prevented, true, control.id)
+  }
+
   // Board gestures: a tap rotates.
   pointer(page, 'pointerdown')
   pointer(page, 'pointerup')

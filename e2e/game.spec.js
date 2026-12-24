@@ -613,6 +613,13 @@ test.describe('playing with the keyboard', () => {
       await expect.poll(() => boardCells(page)).toEqual(board)
       await page.locator('#playPauseButton').click()
       await expectLabel(page, 'Pause')
+      // A click doesn't select the button, so Enter asks for a new game.
+      await page.locator('#playPauseButton').click()
+      await expectLabel(page, 'Resume')
+      await expect(page.locator('#playPauseButton')).not.toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('#newGameDialog')).toBeVisible()
+      await expectLabel(page, 'Resume')
     })
 
     await test.step('Continue and resume by Enter without repeat clicks', async () => {
