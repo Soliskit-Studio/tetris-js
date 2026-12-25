@@ -190,7 +190,33 @@ void test('mutation testing must leave no mutant alive, and runs weekly and on p
   ])
   assert.equal(jsonObject(config.thresholds).break, 100)
   const command = jsonString(jsonObject(config.commandRunner).command)
-  assert.match(command, /^exec node --test --test-isolation=none /)
+  const [selectSlowTests, selectTestFiles, runTests, extraCommand] =
+    command.split('; ')
+  const slowTestPattern = 'in 200 random games|normal-action saves'
+  assert.equal(selectSlowTests, `pattern='${slowTestPattern}'`)
+  assert.match(selectTestFiles, /^set -- (test\/[\w-]+\.test\.js ?)+$/)
+  assert.equal(extraCommand, undefined)
+  const files = selectTestFiles.slice('set -- '.length).trim().split(' ')
+  assert.equal(new Set(files).size, files.length)
+  assert.deepEqual(
+    tests
+      .filter(
+        ({ where, line }) =>
+          files.includes(where.split(':')[0]) &&
+          new RegExp(slowTestPattern).test(line)
+      )
+      .map(({ line }) => line)
+      .sort(),
+    [
+      'in 200 random games the rules always hold [SAF-6] [PCE-6] [SAF-4]',
+      'normal-action saves satisfy a rule-derived geometry and validity oracle [STA-4] [SAF-1] [PLY-6]'
+    ]
+  )
+  assert.equal(
+    runTests,
+    'node --test --test-isolation=none --test-skip-pattern="$pattern" "$@" && ' +
+      'exec node --test --test-isolation=none --test-name-pattern="$pattern" "$@"'
+  )
   const pkg = readJson('package.json')
   assert.equal(jsonObject(pkg.scripts)['test:mutation'], 'stryker run')
   const workflow = fs.readFileSync(
