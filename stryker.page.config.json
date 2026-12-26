@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node --test --test-timeout=60000 test/dragInput.test.js test/scriptPage.test.js test/scriptPageAdmission.test.js test/scriptPageDisplayFail.test.js test/scriptPageDisplayNull.test.js test/scriptPageDrag.test.js test/scriptPageFaults.test.js"
+  },
+  "mutate": ["public/page/dragInput.js"],
+  "ignorePatterns": [
+    "coverage",
+    "test-results",
+    "playwright-report",
+    "reports"
+  ],
+  "tsconfigFile": "no-tsconfig-rewrite.json",
+  "reporters": ["clear-text", "progress", "html", "json"],
+  "htmlReporter": {
+    "fileName": "reports/mutation/page/index.html"
+  },
+  "jsonReporter": {
+    "fileName": "reports/mutation/page/mutation.json"
+  },
+  "concurrency": 4,
+  "timeoutMS": 20000,
+  "thresholds": {
+    "high": 100,
+    "low": 95,
+    "break": 100
+  }
+}
