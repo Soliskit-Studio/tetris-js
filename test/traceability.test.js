@@ -114,16 +114,16 @@ void test('the local server has the coverage and mutation gates of the game logi
   }
 })
 
-void test('the drag input has the mutation gate of the game logic [QA-8]', () => {
-  const file = 'public/page/dragInput.js'
+void test('the drag input and page controls have the mutation gate of the game logic [QA-8]', () => {
+  const files = ['public/page/dragInput.js', 'public/page/controls.js']
+  const pageFiles = `page_files=(${files.join(' ')})`
   const config = readJson('stryker.page.config.json')
-  assert.deepEqual(config.mutate, [file])
+  assert.deepEqual(config.mutate, files)
   assert.equal(jsonObject(config.thresholds).break, 100)
-  assert.ok(
-    jsonString(jsonObject(config.commandRunner).command).includes(
-      'test/dragInput.test.js'
-    )
-  )
+  const command = jsonString(jsonObject(config.commandRunner).command)
+  for (const testFile of ['test/dragInput.test.js', 'test/controls.test.js']) {
+    assert.ok(command.includes(testFile), testFile)
+  }
   const pkg = readJson('package.json')
   assert.equal(
     jsonObject(pkg.scripts)['test:mutation:page'],
@@ -142,7 +142,7 @@ void test('the drag input has the mutation gate of the game logic [QA-8]', () =>
     assert.ok(workflow(name).includes(lines.join('\n')), `${name}: ${lines[0]}`)
   }
   hasBlock('mutation.yml', [
-    `page_files=(${file})`,
+    pageFiles,
     'for f in "${page_files[@]}"; do',
     'git cat-file -e "HEAD:$f" || { echo "Page file missing: $f; failing closed."; exit 1; }',
     `matrix=$(jq -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '.include += [{file: $f, name: $n, config: "stryker.page.config.json"}]' <<< "$matrix")`,
@@ -155,7 +155,7 @@ void test('the drag input has the mutation gate of the game logic [QA-8]', () =>
     'run: npm run test:mutation:page -- --mutate "${{ matrix.file }}"'
   ])
   hasBlock('mutation-pr.yml', [
-    `page_files=(${file})`,
+    pageFiles,
     'for f in "${page_files[@]}"; do',
     'git cat-file -e "$head_sha:$f" || { echo "Page file missing at the head: $f; failing closed."; exit 1; }',
     `entries+=("$(jq -n -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '{file: $f, name: $n, config: "stryker.page.config.json"}')")`,

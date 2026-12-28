@@ -174,7 +174,7 @@ jobs:
             done
             # Page files with a mutation gate (QA-8). They run with their own
             # Stryker config, and their shard names start with "page-".
-            page_files=(public/page/dragInput.js)
+            page_files=(public/page/dragInput.js public/page/controls.js)
             for f in "${page_files[@]}"; do
               git cat-file -e "$head_sha:$f" || { echo "Page file missing at the head: $f; failing closed."; exit 1; }
               entries+=("$(jq -n -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '{file: $f, name: $n, config: "stryker.page.config.json"}')")
