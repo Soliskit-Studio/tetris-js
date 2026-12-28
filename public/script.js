@@ -199,7 +199,7 @@ const {
   isEngineFault,
   showProblem
 })
-const { drag, resetDragState, activateOnTap } = createDragInput({
+const { resetDragState, cancelDragForResize, activateOnTap } = createDragInput({
   gameManager,
   boardCanvas,
   canvasSizes,
@@ -210,14 +210,13 @@ const { drag, resetDragState, activateOnTap } = createDragInput({
 const resizeObserver = new ResizeObserver((entries) => {
   for (const entry of entries) {
     const { inlineSize, blockSize } = entry.contentBoxSize[0]
-    if (entry.target === boardCanvas && drag.pointerId !== null) {
+    if (entry.target === boardCanvas) {
       const previous = canvasSizes.get(boardCanvas)
       if (
         previous &&
         (previous.width !== inlineSize || previous.height !== blockSize)
       ) {
-        drag.canceledForResize = true
-        drag.moved = true
+        cancelDragForResize()
       }
     }
     sizeCanvas(
@@ -339,7 +338,6 @@ function togglePauseFromButton() {
   gameManager.togglePause()
   if (gameManager.state === GameState.paused) {
     inputController.releaseForPause()
-    resetDragState()
   }
 }
 
@@ -375,10 +373,7 @@ window.addEventListener('storage', (event) => {
 
 // Read current storage and show controls before waiting for a drawing frame.
 // The storage listener is already installed, so later changes request a draw.
-drawSafely(() => {
-  syncChangedControls()
-  return false
-})
+drawSafely(syncChangedControls)
 requestDraw()
 
 // Safari ignores user-scalable=no in the browser, and zooms in on two quick

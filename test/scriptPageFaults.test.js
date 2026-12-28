@@ -2,8 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { GameManager, GAME_STORAGE_KEYS } from '../public/game/gameManager.js'
-import { PlayerAction } from '../public/game/gameState.js'
-import { createPage } from './pageHarness.js'
+import { GameState, PlayerAction } from '../public/game/gameState.js'
+import { InputController } from '../public/game/inputController.js'
+import { createPage, FakePointerEvent, fire, pageEvent } from './pageHarness.js'
 
 const savedKeys = Object.values(GAME_STORAGE_KEYS)
 
@@ -36,7 +37,7 @@ function key(page, code) {
   })
 }
 
-void test('faults, refused drawings and refused wake locks never stop the page [DSP-3] [DSP-6] [DSP-7] [DSP-8] [SAF-2] [APP-2]', async (t) => {
+void test('faults, refused drawings and refused wake locks never stop the page [DSP-3] [DSP-6] [DSP-7] [DSP-8] [SAF-2] [SAF-5] [DSP-5] [STA-5] [INP-3] [INP-6] [STA-1] [STA-2] [APP-2]', async (t) => {
   // Capture the page's engine through its public surface, the same way the
   // end-to-end witnesses reach it: no test hook ships to players.
   const page = createPage(t, {
@@ -49,8 +50,21 @@ void test('faults, refused drawings and refused wake locks never stop the page [
   seeding.handleAction(PlayerAction.newGame)
   seeding.handleAction(PlayerAction.drop)
   seeding.togglePause()
+  const storedSession = /** @type {unknown} */ (
+    page.storage.get('tetris.savedGameSession')
+  )
+  assert.equal(typeof storedSession, 'string')
   const handleActionSpy = t.mock.method(GameManager.prototype, 'handleAction')
+  const releaseInputs = t.mock.method(
+    InputController.prototype,
+    'releaseForPause'
+  )
   await page.importPage()
+  assert.equal(
+    page.raf.pending(),
+    2,
+    'poll and page draw both queue their first frame'
+  )
   const el = (/** @type {string} */ id) =>
     /** @type {FakeElement} */ (page.elements.get(id))
   const board = el('tetris')
@@ -66,6 +80,16 @@ void test('faults, refused drawings and refused wake locks never stop the page [
   assert.equal(el('continueGameButton').hidden, false)
   assert.equal(el('keyHint').textContent, 'Return: New Game    C: Continue')
 
+  // Another tab can clear and restore the save while the page stays open.
+  page.storage.delete('tetris.savedGameSession')
+  page.fireWindow('storage', { key: null })
+  page.raf.flush()
+  assert.equal(el('continueGameButton').hidden, true)
+  page.storage.set('tetris.savedGameSession', storedSession)
+  page.fireWindow('storage', { key: 'tetris.savedGameSession' })
+  page.raf.flush()
+  assert.equal(el('continueGameButton').hidden, false)
+
   // Continue brings the saved game back, paused.
   el('continueGameButton').click()
   page.raf.flush()
@@ -77,12 +101,48 @@ void test('faults, refused drawings and refused wake locks never stop the page [
   page.raf.flush()
   assert.match(context.fillStyle, /^#[0-9A-F]{6}$/i)
 
+  assert.equal(
+    releaseInputs.mock.callCount(),
+    0,
+    'playing does not release held inputs'
+  )
+
   // End the game so Continue can be attempted again below.
   for (let drop = 0; drop < 400 && !el('playPauseButton').hidden; drop += 1) {
     key(page, 'Space')
     page.raf.flush()
   }
   assert.equal(el('playPauseButton').hidden, true)
+  assert.equal(
+    releaseInputs.mock.callCount(),
+    1,
+    'game over releases held inputs'
+  )
+
+  // Hiding while game over cancels a retry and a held board contact without
+  // sending a pause action. Simulate becoming visible without the matching
+  // event so the old retry could fire if it hadn't been canceled.
+  page.raf.fails = true
+  page.fireWindow('storage', { key: null })
+  const reports = page.consoleErrors.length
+  const actions = handleActionSpy.mock.callCount()
+  fire(
+    board,
+    new FakePointerEvent('pointerdown', {
+      pointerId: 1,
+      button: 0,
+      clientX: 50,
+      clientY: 50
+    })
+  )
+  page.document.visibilityState = 'hidden'
+  page.fireDocument('visibilitychange')
+  assert.equal(handleActionSpy.mock.callCount(), actions)
+  page.document.visibilityState = 'visible'
+  page.tick(500)
+  assert.equal(page.consoleErrors.length, reports)
+  assert.equal(handleActionSpy.mock.callCount(), actions)
+  page.raf.fails = false
 
   // An operation that fails inside the engine's own guard stops the game
   // safely, and the page explains, even when both reports are refused.
@@ -127,13 +187,63 @@ void test('faults, refused drawings and refused wake locks never stop the page [
   )
   assert.equal(el('gameOverMessage').classList.contains('engine-fault'), true)
   // A fault without an error reports its reason alone.
+  assert.ok(
+    page.consoleErrors.includes(
+      'Tetris stopped safely: unexpected error Error: injected engine failure'
+    )
+  )
   manager.failSafe('bare witness')
+  assert.ok(page.consoleErrors.includes('Tetris stopped safely: bare witness '))
   page.raf.flush()
 
+  // The hold button ignores the hold keys outside of play.
+  const held = el('heldPreview')
+  const heldKey = (/** @type {string} */ value, modifiers = {}) => {
+    let stopped = false
+    const event = pageEvent('keydown', {
+      key: value,
+      stopPropagation() {
+        stopped = true
+      },
+      ...modifiers
+    })
+    const before = handleActionSpy.mock.callCount()
+    fire(held, event)
+    return {
+      prevented: event.prevented,
+      stopped,
+      actions: handleActionSpy.mock.calls
+        .slice(before)
+        .map((call) => call.arguments[0])
+    }
+  }
+  const ignored = { prevented: false, stopped: false, actions: [] }
+  const heldOnce = {
+    prevented: true,
+    stopped: true,
+    actions: [PlayerAction.hold]
+  }
+  assert.deepEqual(heldKey('Enter'), ignored)
+
   // A fresh game clears the fault notice.
-  key(page, 'Enter')
+  el('newGameButton').click()
   page.raf.flush()
   assert.equal(el('gameOverMessage').hidden, true)
+
+  assert.deepEqual(heldKey('x'), ignored)
+  for (const modifier of ['metaKey', 'ctrlKey', 'altKey']) {
+    assert.deepEqual(heldKey('Enter', { [modifier]: true }), ignored)
+  }
+  assert.deepEqual(heldKey('Enter'), heldOnce)
+  assert.deepEqual(heldKey(' '), heldOnce)
+  const beforeHoldClick = handleActionSpy.mock.callCount()
+  held.click()
+  assert.deepEqual(
+    handleActionSpy.mock.calls
+      .slice(beforeHoldClick)
+      .map((call) => call.arguments[0]),
+    [PlayerAction.hold]
+  )
 
   // A drawing error is reported once per streak and the next frames retry.
   let failures = 0
@@ -163,6 +273,26 @@ void test('faults, refused drawings and refused wake locks never stop the page [
   assert.equal(el('problemNotice').hidden, false)
   assert.equal(el('problemNotice').textContent, 'Drawing had a problem.')
   context.roundRect = realRoundRect
+  const pad = t.mock.method(navigator, 'getGamepads', () => {
+    throw new Error('poll refused')
+  })
+  page.fireWindow('gamepadconnected')
+  page.raf.flush()
+  assert.equal(
+    el('problemNotice').textContent,
+    'Drawing had a problem. Controller input had a problem.'
+  )
+  // Replace the notice with a sentinel. A later streak of the same kind
+  // may log again, but does not rewrite the player's notice.
+  const text = el('problemNotice').textContent
+  el('problemNotice').textContent = 'unchanged'
+  pad.mock.mockImplementationOnce(() => [])
+  page.raf.flush()
+  page.fireWindow('gamepadconnected')
+  page.raf.flush()
+  assert.equal(el('problemNotice').textContent, 'unchanged')
+  el('problemNotice').textContent = text
+  pad.mock.restore()
   key(page, 'KeyD')
   page.raf.flush()
 
@@ -247,12 +377,16 @@ void test('faults, refused drawings and refused wake locks never stop the page [
   // A clear-all storage event has no key and still counts as a change.
   page.fireWindow('storage', { key: null })
   page.raf.flush()
-  // The pause button pauses the game.
+  // The pause button releases held input only when pausing.
+  const beforeButton = releaseInputs.mock.callCount()
   el('playPauseButton').click()
   page.raf.flush()
   assert.equal(el('menuControls').hidden, false)
+  assert.equal(releaseInputs.mock.callCount(), beforeButton + 1)
   el('playPauseButton').click()
   page.raf.flush()
+  assert.equal(releaseInputs.mock.callCount(), beforeButton + 1)
+  assert.equal(manager.state, GameState.playing)
   // A lifted finger ends the drag, even when no drag was under way.
   page.fireWindow('pointerup', { pointerId: 99 })
   page.fireWindow('pointercancel', { pointerId: 99 })

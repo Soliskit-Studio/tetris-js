@@ -58,6 +58,10 @@ export function createDragInput({
     drag.blocked = 0
   }
 
+  function cancelDragForResize() {
+    if (drag.pointerId !== null) drag.canceledForResize = true
+  }
+
   function cellWidth() {
     return sizeOf(boardCanvas).width / gameManager.columns
   }
@@ -251,5 +255,5 @@ export function createDragInput({
     })
   }
 
-  return { drag, resetDragState, activateOnTap }
+  return { drag, resetDragState, cancelDragForResize, activateOnTap }
 }
