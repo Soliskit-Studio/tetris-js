@@ -35,7 +35,8 @@ export function createDrawScheduler({
   isEngineFault,
   showProblem
 }) {
-  let lastSnapshot = ''
+  /** @type {string | null} */
+  let lastSnapshot = null
 
   // What each canvas showed when it was last drawn, so frames where nothing
   // moved skip drawing. The engine counts every change to the locked blocks in
@@ -119,7 +120,7 @@ export function createDrawScheduler({
     } catch (error) {
       drawnBoard = {}
       drawnPreviews.clear()
-      lastSnapshot = ''
+      lastSnapshot = null
       // The player is told first, so a refused console report cannot hide it.
       if (!renderErrorReported) showProblem('drawing')
       if (!renderErrorReported)
@@ -176,7 +177,7 @@ export function createDrawScheduler({
 
   // Another tab's save invalidates the controls snapshot.
   function invalidateSnapshot() {
-    lastSnapshot = ''
+    lastSnapshot = null
   }
 
   return {
