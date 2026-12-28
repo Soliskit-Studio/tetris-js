@@ -113,7 +113,7 @@ export function createDrawScheduler({
   // error of the next streak is reported again.
   let renderErrorReported = false
 
-  /** @param {() => boolean} draw Returns whether it drew anything. */
+  /** @param {() => boolean | void} draw Returns true only if it drew something. */
   function drawSafely(draw) {
     try {
       if (draw()) renderErrorReported = false

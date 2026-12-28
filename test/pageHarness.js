@@ -388,6 +388,7 @@ export function createPage(t, options = {}) {
   const frames = []
   const raf = {
     fails: false,
+    pending: () => frames.length,
     /** @param {() => void} callback */
     request: (callback) => {
       if (raf.fails) throw new Error('no frame')
@@ -402,17 +403,21 @@ export function createPage(t, options = {}) {
 
   /** @type {((entries: { target: FakeElement, contentBoxSize: BoxSize[] }[]) => void)[]} */
   const resizeCallbacks = []
+  const observed = new Set()
   class FakeResizeObserver {
     /** @param {(entries: { target: FakeElement, contentBoxSize: BoxSize[] }[]) => void} callback */
     constructor(callback) {
       resizeCallbacks.push(callback)
     }
-    observe() {}
+    /** @param {FakeElement} target */
+    observe(target) {
+      observed.add(target)
+    }
     disconnect() {}
   }
 
-  /** @type {(() => void)[]} */
-  const mediaChangeCallbacks = []
+  /** @type {{ query: string, type: string, once: boolean | undefined, callback: () => void }[]} */
+  const mediaChanges = []
   const viewport = {
     scale: 1,
     listeners: /** @type {Map<string, PageListener[]>} */ (new Map()),
@@ -469,16 +474,18 @@ export function createPage(t, options = {}) {
   defineGlobal('PointerEvent', FakePointerEvent)
   defineGlobal('ResizeObserver', FakeResizeObserver)
   defineGlobal('requestAnimationFrame', raf.request)
-  defineGlobal('matchMedia', () => ({
-    /** @param {unknown[]} mediaArgs The query, listener and any options. */
-    addEventListener: (...mediaArgs) => {
-      mediaChangeCallbacks.push(/** @type {() => void} */ (mediaArgs[1]))
+  defineGlobal('matchMedia', (/** @type {string} */ query) => ({
+    /** @param {string} type @param {() => void} callback @param {{ once?: boolean }} [options] */
+    addEventListener(type, callback, options) {
+      mediaChanges.push({ query, type, once: options?.once, callback })
     }
   }))
 
   return {
     elements,
     canvases,
+    observed,
+    mediaChanges,
     contexts,
     document,
     window: globalThis.window,
@@ -519,6 +526,7 @@ export function createPage(t, options = {}) {
      * @param {number} blockSize
      */
     resize(canvasEl, inlineSize, blockSize) {
+      if (!observed.has(canvasEl)) return
       for (const callback of resizeCallbacks) {
         callback([
           { target: canvasEl, contentBoxSize: [{ inlineSize, blockSize }] }
@@ -526,8 +534,12 @@ export function createPage(t, options = {}) {
       }
     },
     mediaChange() {
-      const callback = mediaChangeCallbacks.pop()
-      if (callback) callback()
+      for (const listener of mediaChanges.slice()) {
+        if (listener.type !== 'change') continue
+        if (listener.once)
+          mediaChanges.splice(mediaChanges.indexOf(listener), 1)
+        listener.callback()
+      }
     },
     grantDeferredLocks() {
       for (const grant of deferredLocks.splice(0)) grant()

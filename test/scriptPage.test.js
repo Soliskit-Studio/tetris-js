@@ -55,12 +55,27 @@ function pointer(page, type, init = {}) {
   )
 }
 
-void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP-2] [DSP-3] [DSP-5] [DSP-6] [DSP-8] [INP-5] [INP-6] [STA-5]', async (t) => {
+void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP-2] [DSP-3] [DSP-4] [DSP-5] [DSP-6] [DSP-8] [INP-5] [INP-6] [STA-5]', async (t) => {
   const page = createPage(t, { randomValue: 0 })
+  const contextRequests = page.canvases.map((canvas) =>
+    t.mock.method(canvas, 'getContext')
+  )
+  page.viewport.scale = 2
   await page.importPage()
+  assert.equal(page.document.documentElement.classList.contains('zoomed'), true)
+  for (const request of contextRequests) {
+    assert.ok(request.mock.calls.length > 0)
+    for (const call of request.mock.calls) {
+      assert.deepEqual(call.arguments, ['2d', { colorSpace: 'display-p3' }])
+    }
+  }
   const el = (/** @type {string} */ id) =>
     /** @type {FakeElement} */ (page.elements.get(id))
   const board = el('tetris')
+  const transform = t.mock.method(
+    page.contexts.get(board) ?? assert.fail('board context'),
+    'setTransform'
+  )
   const contextCalls = (/** @type {FakeElement} */ target) => {
     const found = page.contexts.get(target)
     assert.ok(found)
@@ -87,7 +102,13 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   // Size every canvas; the resize observer redraws in the same frame.
   for (const canvas of page.canvases) page.resize(canvas, 300, 600)
   assert.equal(board.width, 600) // devicePixelRatio 2
+  assert.equal(board.height, 1200)
+  assert.deepEqual(transform.mock.calls[0]?.arguments, [2, 0, 0, 2, 0, 0])
   assert.ok(contextCalls(board).clearRect)
+  for (const id of ['heldPreview', 'next0', 'next1', 'next2']) {
+    assert.ok(page.observed.has(el(id)))
+    assert.ok(contextCalls(el(id)).clearRect)
+  }
 
   // Start a game. The falling piece, ghost and previews draw in Display P3.
   key(page, 'Enter')
@@ -211,12 +232,20 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   page.raf.flush()
   assert.equal(el('newGameDialog').open, true)
   el('newGameButton').click() // ignored while the question is open
+  fire(
+    el('newGameDialog'),
+    pageEvent('click', { target: el('cancelNewGameButton') })
+  )
+  page.raf.flush()
+  assert.equal(el('newGameDialog').open, true)
   fire(el('newGameDialog'), pageEvent('click', { target: el('newGameDialog') }))
   page.raf.flush()
   assert.equal(el('newGameDialog').open, false)
   key(page, 'Enter')
   page.raf.flush()
-  fire(el('newGameDialog'), pageEvent('cancel'))
+  const cancel = pageEvent('cancel')
+  fire(el('newGameDialog'), cancel)
+  assert.equal(cancel.prevented, true)
   page.raf.flush()
   assert.equal(el('newGameDialog').open, false)
 
@@ -281,17 +310,32 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   key(page, 'Enter')
   page.raf.flush()
   assert.equal(el('newGameDialog').open, true)
-  pad.buttons[14].pressed = true // left: selects Cancel
+  page.document.activeElement = null
+  const reportsBeforeQuestion = page.consoleErrors.length
+  pad.buttons[0].pressed = true // with no focus, A does nothing
   page.raf.flush()
-  pad.buttons[14].pressed = false
+  assert.ok(el('newGameDialog').open)
+  pad.buttons[0].pressed = false
+  pad.buttons[15].pressed = true // right from no selection starts at Cancel
+  page.raf.flush()
+  assert.equal(page.document.activeElement, el('cancelNewGameButton'))
+  pad.buttons[15].pressed = false
+  page.raf.flush()
   pad.buttons[15].pressed = true // right: selects Confirm
   page.raf.flush()
+  assert.equal(page.document.activeElement, el('confirmNewGameButton'))
+  pad.buttons[15].pressed = false
+  page.raf.flush()
+  pad.buttons[15].pressed = true // keep focus at the far end
+  page.raf.flush()
+  assert.equal(page.document.activeElement, el('confirmNewGameButton'))
   pad.buttons[15].pressed = false
   pad.buttons[0].pressed = true // A presses the selection
   page.raf.flush()
   pad.buttons[0].pressed = false
   page.raf.flush()
   assert.equal(el('newGameDialog').open, false)
+  assert.equal(page.consoleErrors.length, reportsBeforeQuestion)
 
   // The New Game button starts a game outside the question too.
   el('newGameButton').click()
@@ -371,17 +415,39 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   page.raf.flush()
 
   // A tap on the board sends a click Safari counts as clickable.
+  assert.equal(board.listeners.get('click')?.length, 1)
   fire(board, pageEvent('click'))
 
   // Moving to a screen with another pixel density rebuilds the canvases.
+  assert.deepEqual(
+    page.mediaChanges.map(({ query, once }) => [query, once]),
+    [['(resolution: 2dppx)', true]]
+  )
+  contextCalls(board).clearRect = false
+  page.window.devicePixelRatio = 3
   page.mediaChange()
+  assert.equal(board.width, 960)
+  assert.equal(board.height, 1800)
+  assert.deepEqual(transform.mock.calls.at(-1)?.arguments, [3, 0, 0, 3, 0, 0])
+  assert.equal(contextCalls(board).clearRect, true)
+  assert.deepEqual(
+    page.mediaChanges.map(({ query, once }) => [query, once]),
+    [['(resolution: 3dppx)', true]]
+  )
+  page.window.devicePixelRatio = 1
+  page.mediaChange()
+  assert.equal(board.width, 320)
   page.raf.flush()
 
   // Zoomed in, Safari's own gestures pass; zoomed out they are blocked.
   page.viewport.scale = 2
   fire(page.viewport, pageEvent('resize'))
   assert.equal(page.document.documentElement.classList.contains('zoomed'), true)
-  page.fireDocument('gesturestart')
+  for (const type of ['gesturestart', 'gesturechange']) {
+    const gesture = pageEvent(type)
+    fire(page.document, gesture)
+    assert.equal(gesture.prevented, false)
+  }
   page.viewport.scale = 1
   fire(page.viewport, pageEvent('resize'))
   assert.equal(
@@ -389,15 +455,23 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
     false
   )
 
+  for (const type of ['gesturestart', 'gesturechange']) {
+    const gesture = pageEvent(type)
+    fire(page.document, gesture)
+    assert.equal(gesture.prevented, true)
+  }
+
   // Hiding the page pauses; showing it asks for a frame.
   page.document.visibilityState = 'hidden'
   page.document.hidden = true
   page.fireDocument('visibilitychange')
   page.raf.flush()
   assert.equal(el('keyHint').textContent, 'Return: New Game    P: Resume')
+  const pending = page.raf.pending()
   page.document.visibilityState = 'visible'
   page.document.hidden = false
   page.fireDocument('visibilitychange')
+  assert.equal(page.raf.pending(), pending + 1)
   key(page, 'KeyP') // resume
   page.raf.flush()
   assert.equal(el('announcer').textContent, '')
@@ -415,9 +489,18 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   assert.ok(page.pendingWakeLockRequests.length > 0)
 
   // Storage from another tab: only the game's own keys (or clear-all) count.
+  const previousHighScore = el('highScore').textContent
+  page.storage.set('tetris.highScore', '12345')
   page.fireWindow('storage', { key: 'other-project' })
+  page.raf.flush()
+  assert.equal(el('highScore').textContent, previousHighScore)
+  page.fireWindow('storage', { key: 'tetris.highScore' })
+  page.raf.flush()
+  assert.equal(el('highScore').textContent, 'High Score: 12345')
+  page.storage.clear()
   page.fireWindow('storage', { key: null })
   page.raf.flush()
+  assert.equal(el('highScore').textContent, 'High Score: 0')
 
   // End the game with bounded hard drops.
   key(page, 'Enter') // confirm New Game question? not confirming: starts fresh

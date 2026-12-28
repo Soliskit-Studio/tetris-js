@@ -54,14 +54,15 @@ function setup({ left = 4, right = 4 } = {}) {
     }
   }
   sizes.set(boardCanvas, { width: 100, height: 200 })
-  const { drag, resetDragState, activateOnTap } = createDragInput(
-    /** @type {never} */ ({
-      gameManager,
-      boardCanvas,
-      canvasSizes: sizes,
-      sizeOf: () => ({ width: 100, height: 200 })
-    })
-  )
+  const { drag, resetDragState, cancelDragForResize, activateOnTap } =
+    createDragInput(
+      /** @type {never} */ ({
+        gameManager,
+        boardCanvas,
+        canvasSizes: sizes,
+        sizeOf: () => ({ width: 100, height: 200 })
+      })
+    )
   /** @param {string} type @param {number} button @param {number} [x] @param {number} [y] @param {number} [pointerId] */
   const fire = (type, button, x = 50, y = 50, pointerId = 1) => {
     const listener = listeners.get(type)
@@ -82,6 +83,7 @@ function setup({ left = 4, right = 4 } = {}) {
     walls,
     sizes,
     resetDragState,
+    cancelDragForResize,
     activateOnTap
   }
 }
@@ -166,9 +168,12 @@ void test('a press cancelled for a resize does not drop [INP-5]', (t) => {
   t.after(() => {
     mock.timers.reset()
   })
-  const { gameManager, fire, drag } = setup()
+  const { gameManager, fire, drag, cancelDragForResize } = setup()
+  cancelDragForResize()
+  assert.equal(drag.canceledForResize, false, 'no contact to cancel')
   fire('pointerdown', 0)
-  drag.canceledForResize = true
+  cancelDragForResize()
+  assert.equal(drag.canceledForResize, true)
   mock.timers.tick(1000)
   fire('pointerup', 0)
   assert.deepEqual(gameManager.actions, [])
