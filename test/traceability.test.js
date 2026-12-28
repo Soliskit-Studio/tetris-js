@@ -114,11 +114,15 @@ void test('the local server has the coverage and mutation gates of the game logi
   }
 })
 
-void test('the drag input, page controls and wake lock have the mutation gate of the game logic [QA-8]', () => {
+void test('the page script and its six modules have the mutation gate of the game logic [QA-8]', () => {
   const files = [
     'public/page/dragInput.js',
     'public/page/controls.js',
-    'public/page/wakeLock.js'
+    'public/page/wakeLock.js',
+    'public/page/admission.js',
+    'public/page/drawScheduler.js',
+    'public/page/drawing.js',
+    'public/script.js'
   ]
   const pageFiles = `page_files=(${files.join(' ')})`
   const config = readJson('stryker.page.config.json')
@@ -128,7 +132,16 @@ void test('the drag input, page controls and wake lock have the mutation gate of
   for (const testFile of [
     'test/dragInput.test.js',
     'test/controls.test.js',
-    'test/wakeLock.test.js'
+    'test/wakeLock.test.js',
+    'test/admission.test.js',
+    'test/drawScheduler.test.js',
+    'test/drawing.test.js',
+    'test/scriptPage.test.js',
+    'test/scriptPageAdmission.test.js',
+    'test/scriptPageDisplayFail.test.js',
+    'test/scriptPageDisplayNull.test.js',
+    'test/scriptPageDrag.test.js',
+    'test/scriptPageFaults.test.js'
   ]) {
     assert.ok(command.includes(testFile), testFile)
   }
