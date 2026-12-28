@@ -12,7 +12,7 @@ export function prepareDisplay() {
       // getContext returns null, rather than throwing, when it cannot make a
       // 2d context (for example when the canvas already has another kind).
       if (!canvas.getContext('2d', { colorSpace: 'display-p3' }))
-        throw new Error('no 2d context')
+        throw new Error()
     }
     return true
   } catch {
