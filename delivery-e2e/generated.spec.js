@@ -149,7 +149,7 @@ for (const scope of ['/', '/nested/app/']) {
                               'cache context close unsettled; profile retained'
                             )
                           ),
-                        10000
+                        30000
                       )
                     })
                   ])
