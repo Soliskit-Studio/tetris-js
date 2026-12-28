@@ -46,10 +46,9 @@ export function createDragInput({
   }
 
   function resetDragState() {
-    if (drag.holdTimer !== null) {
-      clearTimeout(drag.holdTimer)
-      drag.holdTimer = null
-    }
+    // Clearing no timer does nothing.
+    clearTimeout(drag.holdTimer ?? undefined)
+    drag.holdTimer = null
     drag.pointerId = null
     drag.piece = null
     drag.moved = false
@@ -71,7 +70,7 @@ export function createDragInput({
   function tryMove(piece, step) {
     const column = piece.position.column
     gameManager.handleAction(
-      step > 0 ? PlayerAction.moveRight : PlayerAction.moveLeft
+      step === 1 ? PlayerAction.moveRight : PlayerAction.moveLeft
     )
     return piece.position.column !== column
   }
@@ -86,7 +85,6 @@ export function createDragInput({
       drag.moved = true
       return
     }
-    resetDragState()
     drag.pointerId = event.pointerId
     drag.piece = gameManager.currentTetromino
     drag.startX = event.clientX
@@ -132,7 +130,6 @@ export function createDragInput({
       // and keep the anchor under the finger so pushing does not bank moves
       // and moving back responds after half a cell.
       if (tryMove(piece, drag.blocked)) {
-        drag.cellOffset += drag.blocked
         drag.blocked = 0
       }
       drag.startX = event.clientX - drag.cellOffset * width
