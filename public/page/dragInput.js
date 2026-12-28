@@ -46,10 +46,9 @@ export function createDragInput({
   }
 
   function resetDragState() {
-    if (drag.holdTimer !== null) {
-      clearTimeout(drag.holdTimer)
-      drag.holdTimer = null
-    }
+    // Clearing no timer does nothing.
+    clearTimeout(drag.holdTimer ?? undefined)
+    drag.holdTimer = null
     drag.pointerId = null
     drag.piece = null
     drag.moved = false
@@ -71,7 +70,7 @@ export function createDragInput({
   function tryMove(piece, step) {
     const column = piece.position.column
     gameManager.handleAction(
-      step > 0 ? PlayerAction.moveRight : PlayerAction.moveLeft
+      step === 1 ? PlayerAction.moveRight : PlayerAction.moveLeft
     )
     return piece.position.column !== column
   }
@@ -86,6 +85,8 @@ export function createDragInput({
       drag.moved = true
       return
     }
+    // A reset can land in the middle of a move, when pausing ends the drag,
+    // and the rest of that move still writes to the drag. Start clean.
     resetDragState()
     drag.pointerId = event.pointerId
     drag.piece = gameManager.currentTetromino
