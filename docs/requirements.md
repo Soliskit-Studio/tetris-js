@@ -31,7 +31,7 @@ Each change to game code (anything under public/) or to a requirement row is one
 | Intentional Change | Code and requirements                                | Requirement rows edited in the same commit, with tests updated to match                                                                |
 | Clarification      | Requirements, to describe what the game already does | The new rows and their tests                                                                                                           |
 
-A change to neither code nor requirement rows needs no kind. The three rules still apply: weakening a test falls under rule 2, and the gates QA-1 to QA-7 are never lowered or removed, except for the one test named in "Exception for the second-finger test" below.
+A change to neither code nor requirement rows needs no kind. The three rules still apply: weakening a test falls under rule 2, and the gates QA-1 to QA-8 are never lowered or removed, except for the one test named in "Exception for the second-finger test" below.
 
 ### Exception for test cuts 3-6
 

@@ -129,24 +129,46 @@ void test('the drag input has the mutation gate of the game logic [QA-8]', () =>
     jsonObject(pkg.scripts)['test:mutation:page'],
     'stryker run stryker.page.config.json'
   )
+  // Each workflow's lines without their indentation, so a whole block can
+  // be matched: dropping the shard or disabling its step must fail here.
   const workflow = (/** @type {string} */ name) =>
-    fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8')
-  for (const name of ['mutation.yml', 'mutation-pr.yml']) {
-    assert.ok(workflow(name).includes(`page_files=(${file})`), name)
+    fs
+      .readFileSync(path.join(root, '.github/workflows', name), 'utf8')
+      .split('\n')
+      .map((line) => line.trim())
+      .join('\n')
+  /** @param {string} name @param {string[]} lines */
+  const hasBlock = (name, lines) => {
+    assert.ok(workflow(name).includes(lines.join('\n')), `${name}: ${lines[0]}`)
   }
-  assert.match(
-    workflow('mutation.yml'),
-    /npm run test:mutation:page -- --mutate "\$\{\{ matrix\.file \}\}"/
-  )
-  assert.match(
-    workflow('mutation-pr.yml'),
-    /npx stryker run "\$\{\{ matrix\.config \}\}" --mutate "\$\{\{ matrix\.file \}\}"/
-  )
-  assert.ok(
-    workflow('mutation-pr.yml').includes(
-      'stryker.page.config.json) verdict=full ;;'
-    )
-  )
+  hasBlock('mutation.yml', [
+    `page_files=(${file})`,
+    'for f in "${page_files[@]}"; do',
+    'git cat-file -e "HEAD:$f" || { echo "Page file missing: $f; failing closed."; exit 1; }',
+    `matrix=$(jq -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '.include += [{file: $f, name: $n, config: "stryker.page.config.json"}]' <<< "$matrix")`,
+    'done',
+    'echo "files=$matrix" >> "$GITHUB_OUTPUT"'
+  ])
+  hasBlock('mutation.yml', [
+    '- name: Mutate the page file ${{ matrix.file }}',
+    'if: ${{ matrix.config }}',
+    'run: npm run test:mutation:page -- --mutate "${{ matrix.file }}"'
+  ])
+  hasBlock('mutation-pr.yml', [
+    `page_files=(${file})`,
+    'for f in "${page_files[@]}"; do',
+    'git cat-file -e "$head_sha:$f" || { echo "Page file missing at the head: $f; failing closed."; exit 1; }',
+    `entries+=("$(jq -n -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '{file: $f, name: $n, config: "stryker.page.config.json"}')")`,
+    'done',
+    `matrix=$(jq -n -c --args '{include: [$ARGS.positional[] | fromjson]}' "\${entries[@]}")`,
+    'echo "files=$matrix" >> "$GITHUB_OUTPUT"'
+  ])
+  hasBlock('mutation-pr.yml', [
+    '- name: Mutate the page file ${{ matrix.file }}',
+    'if: ${{ matrix.config }}',
+    'run: npx stryker run "${{ matrix.config }}" --mutate "${{ matrix.file }}"'
+  ])
+  hasBlock('mutation-pr.yml', ['stryker.page.config.json) verdict=full ;;'])
 })
 
 void test('the browser tests run in WebKit at iPhone size [QA-4]', () => {
