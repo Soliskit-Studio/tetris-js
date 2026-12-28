@@ -139,7 +139,11 @@ void test('the drag input and page controls have the mutation gate of the game l
       .join('\n')
   /** @param {string} name @param {string[]} lines */
   const hasBlock = (name, lines) => {
-    assert.ok(workflow(name).includes(lines.join('\n')), `${name}: ${lines[0]}`)
+    // Whole lines only, so a commented-out line does not count.
+    assert.ok(
+      `\n${workflow(name)}\n`.includes(`\n${lines.join('\n')}\n`),
+      `${name}: ${lines[0]}`
+    )
   }
   hasBlock('mutation.yml', [
     pageFiles,
