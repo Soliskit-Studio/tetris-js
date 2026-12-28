@@ -114,6 +114,41 @@ void test('the local server has the coverage and mutation gates of the game logi
   }
 })
 
+void test('the drag input has the mutation gate of the game logic [QA-8]', () => {
+  const file = 'public/page/dragInput.js'
+  const config = readJson('stryker.page.config.json')
+  assert.deepEqual(config.mutate, [file])
+  assert.equal(jsonObject(config.thresholds).break, 100)
+  assert.ok(
+    jsonString(jsonObject(config.commandRunner).command).includes(
+      'test/dragInput.test.js'
+    )
+  )
+  const pkg = readJson('package.json')
+  assert.equal(
+    jsonObject(pkg.scripts)['test:mutation:page'],
+    'stryker run stryker.page.config.json'
+  )
+  const workflow = (/** @type {string} */ name) =>
+    fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8')
+  for (const name of ['mutation.yml', 'mutation-pr.yml']) {
+    assert.ok(workflow(name).includes(`page_files=(${file})`), name)
+  }
+  assert.match(
+    workflow('mutation.yml'),
+    /npm run test:mutation:page -- --mutate "\$\{\{ matrix\.file \}\}"/
+  )
+  assert.match(
+    workflow('mutation-pr.yml'),
+    /npx stryker run "\$\{\{ matrix\.config \}\}" --mutate "\$\{\{ matrix\.file \}\}"/
+  )
+  assert.ok(
+    workflow('mutation-pr.yml').includes(
+      'stryker.page.config.json) verdict=full ;;'
+    )
+  )
+})
+
 void test('the browser tests run in WebKit at iPhone size [QA-4]', () => {
   const config = fs.readFileSync(
     path.join(root, 'playwright.config.js'),

@@ -59,8 +59,14 @@ jobs:
             git cat-file -e "HEAD:$f" || { echo "Server file missing: $f; failing closed."; exit 1; }
           done
           matrix=$(jq -n -c --args '{include: [$ARGS.positional[] | {file: ., name: (if startswith("public/game/") then (sub("^public/game/"; "") | rtrimstr(".js")) else ("server-" + (split("/") | last | rtrimstr(".js"))) end)}]}' "${game_files[@]}" "${server_files[@]}")
+          # Page files with a mutation gate (QA-8), as in mutation-pr.yml.
+          page_files=(public/page/dragInput.js)
+          for f in "${page_files[@]}"; do
+            git cat-file -e "HEAD:$f" || { echo "Page file missing: $f; failing closed."; exit 1; }
+            matrix=$(jq -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '.include += [{file: $f, name: $n, config: "stryker.page.config.json"}]' <<< "$matrix")
+          done
           echo "files=$matrix" >> "$GITHUB_OUTPUT"
-          echo "${#game_files[@]} game files and ${#server_files[@]} server files."
+          echo "${#game_files[@]} game files, ${#server_files[@]} server files and ${#page_files[@]} page files."
   mutation:
     name: mutation (${{ matrix.name }})
     needs: plan
@@ -80,7 +86,11 @@ jobs:
       - run: .github/scripts/install-pinned-npm.sh
       - run: npm ci
       - name: Mutate ${{ matrix.file }}
+        if: ${{ !matrix.config }}
         run: npm run test:mutation -- --mutate "${{ matrix.file }}"
+      - name: Mutate the page file ${{ matrix.file }}
+        if: ${{ matrix.config }}
+        run: npm run test:mutation:page -- --mutate "${{ matrix.file }}"
       # Done-marker accounting, deliberately narrow, same scheme as
       # mutation-pr.yml: a marker attests that a shard with this name
       # finished successfully in some attempt of this workflow run.
