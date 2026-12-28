@@ -10,8 +10,8 @@ name: Mutation testing on pull requests
 # test/traceability.test.js, and docs/sources/2-srs_table.txt is the
 # rotation-table oracle read by test/saveOracle.js), the build, release
 # and coverage tooling (scripts/), the dependency and tool configuration
-# (package.json, package-lock.json, stryker.config.json, the playwright
-# and tsconfig files, the lint and format configs, .gitignore), and the
+# (package.json, package-lock.json, stryker.config.json,
+# stryker.page.config.json, the playwright and tsconfig files, the lint and format configs, .gitignore), and the
 # CI definitions (.github/, including this classifier). A change
 # touching the definition runs every game file, fresh and in full. A
 # changed path outside the definition does not trigger mutation: the
@@ -30,7 +30,9 @@ name: Mutation testing on pull requests
 # run too long count as caught, and the exclusions marked in the code
 # stay excluded. Each game file is mutated in its own parallel run, so
 # the full check takes about as long as its largest file and new game
-# files are picked up on their own. The weekly full run stays as is.
+# files are picked up on their own. The page files listed in the plan job
+# run the same way with stryker.page.config.json. The weekly full run
+# covers the same files.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -103,6 +105,7 @@ jobs:
               .github/*) verdict=full ;;
               package.json|package-lock.json) verdict=full ;;
               stryker.config.json|playwright.config.js|playwright.delivery.config.js) verdict=full ;;
+              stryker.page.config.json) verdict=full ;;
               tsconfig.json|tsconfig.tests.json|tsconfig.generated-sw.json) verdict=full ;;
               eslint.config.mjs|.prettierrc.json|.prettierignore|ruff.toml|.gitignore) verdict=full ;;
               *) echo "$1" >> "$RUNNER_TEMP/unmatched.list" ;;
@@ -169,9 +172,16 @@ jobs:
               git cat-file -e "$head_sha:$f" || { echo "Server file missing at the head: $f; failing closed."; exit 1; }
               entries+=("$(jq -n -c --arg f "$f" --arg n "server-$(basename "$f" .js)" '{file: $f, name: $n}')")
             done
+            # Page files with a mutation gate (QA-8). They run with their own
+            # Stryker config, and their shard names start with "page-".
+            page_files=(public/page/dragInput.js)
+            for f in "${page_files[@]}"; do
+              git cat-file -e "$head_sha:$f" || { echo "Page file missing at the head: $f; failing closed."; exit 1; }
+              entries+=("$(jq -n -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '{file: $f, name: $n, config: "stryker.page.config.json"}')")
+            done
             matrix=$(jq -n -c --args '{include: [$ARGS.positional[] | fromjson]}' "${entries[@]}")
             echo "files=$matrix" >> "$GITHUB_OUTPUT"
-            echo "Full sweep: ${#game_files[@]} game files and ${#server_files[@]} server files in ${#entries[@]} shards."
+            echo "Full sweep: ${#game_files[@]} game files, ${#server_files[@]} server files and ${#page_files[@]} page files in ${#entries[@]} shards."
           else
             echo "files={\"include\":[]}" >> "$GITHUB_OUTPUT"
             echo "Zero mutation targets: no changed path is in the critical definition; the ordinary checks run separately."
@@ -219,16 +229,22 @@ jobs:
       - run: .github/scripts/install-pinned-npm.sh
       - run: npm ci
       - name: Mutate ${{ matrix.file }}
+        if: ${{ !matrix.config }}
         run: npx stryker run --mutate "${{ matrix.file }}"
+      - name: Mutate the page file ${{ matrix.file }}
+        if: ${{ matrix.config }}
+        run: npx stryker run "${{ matrix.config }}" --mutate "${{ matrix.file }}"
       # A zero-mutant run reports NaN score and passes green even under
       # thresholds.break (NaN < break is false). Fail closed on an empty
       # report.
       - name: Verify this shard produced mutants
         shell: bash
+        env:
+          REPORT: reports/mutation/${{ matrix.config && 'page/' || '' }}mutation.json
         run: |
           set -euo pipefail
           node <<'NODE'
-          const r = JSON.parse(require("fs").readFileSync("reports/mutation/mutation.json", "utf8"));
+          const r = JSON.parse(require("fs").readFileSync(process.env.REPORT, "utf8"));
           const total = Object.values(r.files ?? {}).reduce((n, f) => n + (f.mutants?.length ?? 0), 0);
           if (total === 0) { console.error("Empty shard: mutation report lists 0 mutants"); process.exit(1); }
           console.log(`Report lists ${total} mutants.`);
