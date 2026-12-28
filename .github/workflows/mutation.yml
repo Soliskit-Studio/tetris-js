@@ -60,7 +60,7 @@ jobs:
           done
           matrix=$(jq -n -c --args '{include: [$ARGS.positional[] | {file: ., name: (if startswith("public/game/") then (sub("^public/game/"; "") | rtrimstr(".js")) else ("server-" + (split("/") | last | rtrimstr(".js"))) end)}]}' "${game_files[@]}" "${server_files[@]}")
           # Page files with a mutation gate (QA-8), as in mutation-pr.yml.
-          page_files=(public/page/dragInput.js public/page/controls.js)
+          page_files=(public/page/dragInput.js public/page/controls.js public/page/wakeLock.js)
           for f in "${page_files[@]}"; do
             git cat-file -e "HEAD:$f" || { echo "Page file missing: $f; failing closed."; exit 1; }
             matrix=$(jq -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '.include += [{file: $f, name: $n, config: "stryker.page.config.json"}]' <<< "$matrix")

@@ -114,14 +114,22 @@ void test('the local server has the coverage and mutation gates of the game logi
   }
 })
 
-void test('the drag input and page controls have the mutation gate of the game logic [QA-8]', () => {
-  const files = ['public/page/dragInput.js', 'public/page/controls.js']
+void test('the drag input, page controls and wake lock have the mutation gate of the game logic [QA-8]', () => {
+  const files = [
+    'public/page/dragInput.js',
+    'public/page/controls.js',
+    'public/page/wakeLock.js'
+  ]
   const pageFiles = `page_files=(${files.join(' ')})`
   const config = readJson('stryker.page.config.json')
   assert.deepEqual(config.mutate, files)
   assert.equal(jsonObject(config.thresholds).break, 100)
   const command = jsonString(jsonObject(config.commandRunner).command)
-  for (const testFile of ['test/dragInput.test.js', 'test/controls.test.js']) {
+  for (const testFile of [
+    'test/dragInput.test.js',
+    'test/controls.test.js',
+    'test/wakeLock.test.js'
+  ]) {
     assert.ok(command.includes(testFile), testFile)
   }
   const pkg = readJson('package.json')
