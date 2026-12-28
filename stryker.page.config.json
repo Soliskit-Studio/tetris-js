@@ -2,12 +2,16 @@
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "command",
   "commandRunner": {
-    "command": "node --test --test-timeout=60000 test/controls.test.js test/dragInput.test.js test/scriptPage.test.js test/scriptPageAdmission.test.js test/scriptPageDisplayFail.test.js test/scriptPageDisplayNull.test.js test/scriptPageDrag.test.js test/scriptPageFaults.test.js test/wakeLock.test.js"
+    "command": "node --test --test-timeout=60000 test/controls.test.js test/dragInput.test.js test/wakeLock.test.js test/admission.test.js test/drawScheduler.test.js test/drawing.test.js test/scriptPage.test.js test/scriptPageAdmission.test.js test/scriptPageDisplayFail.test.js test/scriptPageDisplayNull.test.js test/scriptPageDrag.test.js test/scriptPageFaults.test.js"
   },
   "mutate": [
     "public/page/dragInput.js",
     "public/page/controls.js",
-    "public/page/wakeLock.js"
+    "public/page/wakeLock.js",
+    "public/page/admission.js",
+    "public/page/drawScheduler.js",
+    "public/page/drawing.js",
+    "public/script.js"
   ],
   "ignorePatterns": [
     "coverage",
