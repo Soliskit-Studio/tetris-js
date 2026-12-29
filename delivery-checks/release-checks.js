@@ -10,13 +10,20 @@ const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const root = process.cwd()
 const output = root + '/dist/'
 const text = (name) => fs.readFileSync(output + name, 'utf8')
-function world(scope = 'https://qualification.invalid/nested/app/') {
+function world(
+  scope = 'https://qualification.invalid/nested/app/',
+  source = text('sw.js')
+) {
   const handlers = new Map()
   let cacheAccess = 0
+  let digests = 0
+  let skips = 0
   const worker = {
     registration: { scope },
     clients: { claim: async () => {} },
-    skipWaiting: async () => {},
+    skipWaiting: async () => {
+      skips++
+    },
     addEventListener: (name, handler) => handlers.set(name, handler)
   }
   const sandbox = {
@@ -27,7 +34,14 @@ function world(scope = 'https://qualification.invalid/nested/app/') {
     Response,
     Blob,
     atob,
-    crypto: webcrypto
+    crypto: {
+      subtle: {
+        digest: (algorithm, value) => {
+          digests++
+          return webcrypto.subtle.digest(algorithm, value)
+        }
+      }
+    }
   }
   Object.defineProperty(sandbox, 'caches', {
     get() {
@@ -35,8 +49,14 @@ function world(scope = 'https://qualification.invalid/nested/app/') {
       throw new Error('CacheStorage refused')
     }
   })
-  vm.runInNewContext(text('sw.js'), sandbox, { timeout: 2000 })
-  return { scope, handlers, cacheAccess: () => cacheAccess }
+  vm.runInNewContext(source, sandbox, { timeout: 2000 })
+  return {
+    scope,
+    handlers,
+    cacheAccess: () => cacheAccess,
+    digests: () => digests,
+    skips: () => skips
+  }
 }
 async function event(world, name) {
   let pending
@@ -138,6 +158,61 @@ test('unidentified legacy gameplay requests fail closed without guessed bytes [A
     assert.equal(await fetchFrom(w, file), null)
   assert.equal(await fetchFrom(w, 'script.js', 'cors', 'POST'), null)
   assert.equal(w.cacheAccess(), 0)
+})
+test('installing checks every file once, then takes over [APP-2]', async () => {
+  const w = world()
+  await event(w, 'install')
+  assert.equal(w.digests(), 6)
+  assert.equal(w.skips(), 1)
+  // Later answers reuse the checked copies
+  await fetchFrom(w, '', 'navigate')
+  await fetchFrom(w, 'icons/icon.svg')
+  assert.equal(w.digests(), 6)
+})
+for (const [file, mode] of [
+  ['index.html', 'navigate'],
+  ['icons/icon.svg', 'cors']
+]) {
+  test(`a damaged ${file} stops the install and is never served [APP-2]`, async () => {
+    const good = hash(fs.readFileSync(output + file))
+    const source = text('sw.js')
+    assert.equal(source.split(good).length, 2)
+    const w = world(undefined, source.replace(good, '0'.repeat(64)))
+    await assert.rejects(event(w, 'install'), {
+      message: 'built-in payload mismatch'
+    })
+    assert.equal(w.skips(), 0)
+    const response = await fetchFrom(w, file, mode)
+    assert.equal(response.type, 'error')
+  })
+}
+test('opening the game gets the page, and only from its own addresses [APP-2]', async () => {
+  const w = world()
+  const page = hash(fs.readFileSync(output + 'index.html'))
+  for (const file of ['', 'index.html']) {
+    const response = await fetchFrom(w, file, 'navigate')
+    assert.equal(
+      response.headers.get('content-type'),
+      'text/html; charset=utf-8'
+    )
+    assert.equal(hash(Buffer.from(await response.arrayBuffer())), page)
+    // Reading the page's address without opening it goes to the network
+    assert.equal(await fetchFrom(w, file), null)
+  }
+  const icon = await fetchFrom(w, 'icons/icon.svg', 'navigate')
+  assert.equal(icon.headers.get('content-type'), 'image/svg+xml')
+  assert.equal(await fetchFrom(w, 'unrelated.txt', 'navigate'), null)
+})
+test('the worker leaves other sites and folders alone [APP-6]', async () => {
+  const w = world()
+  for (const url of [
+    'https://elsewhere.invalid/nested/app/script.js',
+    // As long as the worker's own folder, so only the name differs
+    'https://qualification.invalid/nested/abc/script.js'
+  ])
+    assert.equal(await fetchFrom(w, url), null)
+  // An address that cannot be decoded is not one of the game's files
+  assert.equal(await fetchFrom(w, '%E0%A4%A'), null)
 })
 
 import { spawn } from 'node:child_process'
