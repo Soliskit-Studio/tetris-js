@@ -172,7 +172,11 @@ void test('the page script and its six modules have the mutation gate of the gam
     'for f in "${page_files[@]}"; do',
     'git cat-file -e "HEAD:$f" || { echo "Page file missing: $f; failing closed."; exit 1; }',
     `matrix=$(jq -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '.include += [{file: $f, name: $n, config: "stryker.page.config.json"}]' <<< "$matrix")`,
-    'done'
+    'done',
+    '# The built service worker has a mutation gate too (QA-9). It is not',
+    '# in git, so its shard builds the release first.',
+    `matrix=$(jq -c '.include += [{file: "dist/sw.js", name: "worker-sw", config: "stryker.worker.config.json"}]' <<< "$matrix")`,
+    'echo "files=$matrix" >> "$GITHUB_OUTPUT"'
   ])
   hasBlock('mutation.yml', [
     '- name: Mutate the page file ${{ matrix.file }}',
@@ -184,7 +188,12 @@ void test('the page script and its six modules have the mutation gate of the gam
     'for f in "${page_files[@]}"; do',
     'git cat-file -e "$head_sha:$f" || { echo "Page file missing at the head: $f; failing closed."; exit 1; }',
     `entries+=("$(jq -n -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '{file: $f, name: $n, config: "stryker.page.config.json"}')")`,
-    'done'
+    'done',
+    '# The built service worker has a mutation gate too (QA-9). It is',
+    '# not in git, so its shard builds the release first.',
+    `entries+=('{"file":"dist/sw.js","name":"worker-sw","config":"stryker.worker.config.json"}')`,
+    `matrix=$(jq -n -c --args '{include: [$ARGS.positional[] | fromjson]}' "\${entries[@]}")`,
+    'echo "files=$matrix" >> "$GITHUB_OUTPUT"'
   ])
   hasBlock('mutation-pr.yml', [
     '- name: Mutate the page file ${{ matrix.file }}',
