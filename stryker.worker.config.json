@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node --test --test-timeout=60000 delivery-checks/release-checks.js"
+  },
+  "mutate": ["dist/sw.js"],
+  "disableTypeChecks": false,
+  "ignorePatterns": [
+    "coverage",
+    "test-results",
+    "playwright-report",
+    "reports"
+  ],
+  "tsconfigFile": "no-tsconfig-rewrite.json",
+  "reporters": ["clear-text", "progress", "html", "json"],
+  "htmlReporter": {
+    "fileName": "reports/mutation/worker/index.html"
+  },
+  "jsonReporter": {
+    "fileName": "reports/mutation/worker/mutation.json"
+  },
+  "concurrency": 4,
+  "timeoutMS": 20000,
+  "thresholds": {
+    "high": 100,
+    "low": 95,
+    "break": 100
+  }
+}

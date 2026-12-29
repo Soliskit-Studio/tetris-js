@@ -43,6 +43,11 @@ function world(
       }
     }
   }
+  // Stryker picks the active change in the worker by this variable. Without it
+  // the worker sees no process, as in a browser.
+  const mutant = process.env.__STRYKER_ACTIVE_MUTANT__
+  if (mutant !== undefined)
+    sandbox.process = { env: { __STRYKER_ACTIVE_MUTANT__: mutant } }
   Object.defineProperty(sandbox, 'caches', {
     get() {
       cacheAccess++
