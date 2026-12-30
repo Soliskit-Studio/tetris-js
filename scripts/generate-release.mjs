@@ -165,7 +165,6 @@ async function checked(name) {
   const existing = verified.get(name);
   if (existing) return existing;
   const record = PAYLOAD[name];
-  if (!record) throw new Error('unknown payload');
   const value = decode(record.body);
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', value));
   const actual = Array.from(hash, n => n.toString(16).padStart(2, '0')).join('');
@@ -206,10 +205,10 @@ worker.addEventListener('fetch', event => {
   // Exact known legacy gameplay paths fail closed. Unknown unrelated requests
   // retain network handling rather than inventing an application-wide block.
   const legacy = ['script.js', 'style.css', 'game/gameManager.js', 'game/gameState.js', 'game/inputController.js', 'game/position.js', 'game/session.js', 'game/tetromino.js', 'game/tetrominoFactory.js', 'game/managerStorage.js', 'game/gameLoop.js', 'game/lockDelay.js', 'page/admission.js', 'page/controls.js', 'page/dragInput.js', 'page/drawing.js', 'page/drawScheduler.js', 'page/wakeLock.js'];
-  /** @type {string | null} */
-  let decoded;
-  try { decoded = decodeURIComponent(relative); } catch { decoded = null; }
-  if (legacy.includes(relative) || (decoded !== null && legacy.includes(decoded))) {
+  // An address that cannot be decoded is not a legacy path; it stays as sent.
+  let decoded = relative;
+  try { decoded = decodeURIComponent(relative); } catch { /* as sent */ }
+  if (legacy.includes(decoded)) {
     event.respondWith(Promise.resolve(Response.error()));
   }
 });

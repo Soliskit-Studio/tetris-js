@@ -114,6 +114,23 @@ void test('the local server has the coverage and mutation gates of the game logi
   }
 })
 
+// Each workflow's lines without their indentation, so a whole block can
+// be matched: dropping the shard or disabling its step must fail here.
+const workflow = (/** @type {string} */ name) =>
+  fs
+    .readFileSync(path.join(root, '.github/workflows', name), 'utf8')
+    .split('\n')
+    .map((line) => line.trim())
+    .join('\n')
+/** @param {string} name @param {string[]} lines */
+const hasBlock = (name, lines) => {
+  // Whole lines only, so a commented-out line does not count.
+  assert.ok(
+    `\n${workflow(name)}\n`.includes(`\n${lines.join('\n')}\n`),
+    `${name}: ${lines[0]}`
+  )
+}
+
 void test('the page script and its six modules have the mutation gate of the game logic [QA-8]', () => {
   const files = [
     'public/page/dragInput.js',
@@ -150,33 +167,16 @@ void test('the page script and its six modules have the mutation gate of the gam
     jsonObject(pkg.scripts)['test:mutation:page'],
     'stryker run stryker.page.config.json'
   )
-  // Each workflow's lines without their indentation, so a whole block can
-  // be matched: dropping the shard or disabling its step must fail here.
-  const workflow = (/** @type {string} */ name) =>
-    fs
-      .readFileSync(path.join(root, '.github/workflows', name), 'utf8')
-      .split('\n')
-      .map((line) => line.trim())
-      .join('\n')
-  /** @param {string} name @param {string[]} lines */
-  const hasBlock = (name, lines) => {
-    // Whole lines only, so a commented-out line does not count.
-    assert.ok(
-      `\n${workflow(name)}\n`.includes(`\n${lines.join('\n')}\n`),
-      `${name}: ${lines[0]}`
-    )
-  }
   hasBlock('mutation.yml', [
     pageFiles,
     'for f in "${page_files[@]}"; do',
     'git cat-file -e "HEAD:$f" || { echo "Page file missing: $f; failing closed."; exit 1; }',
     `matrix=$(jq -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '.include += [{file: $f, name: $n, config: "stryker.page.config.json"}]' <<< "$matrix")`,
-    'done',
-    'echo "files=$matrix" >> "$GITHUB_OUTPUT"'
+    'done'
   ])
   hasBlock('mutation.yml', [
     '- name: Mutate the page file ${{ matrix.file }}',
-    'if: ${{ matrix.config }}',
+    "if: ${{ matrix.config == 'stryker.page.config.json' }}",
     'run: npm run test:mutation:page -- --mutate "${{ matrix.file }}"'
   ])
   hasBlock('mutation-pr.yml', [
@@ -184,16 +184,54 @@ void test('the page script and its six modules have the mutation gate of the gam
     'for f in "${page_files[@]}"; do',
     'git cat-file -e "$head_sha:$f" || { echo "Page file missing at the head: $f; failing closed."; exit 1; }',
     `entries+=("$(jq -n -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '{file: $f, name: $n, config: "stryker.page.config.json"}')")`,
-    'done',
-    `matrix=$(jq -n -c --args '{include: [$ARGS.positional[] | fromjson]}' "\${entries[@]}")`,
-    'echo "files=$matrix" >> "$GITHUB_OUTPUT"'
+    'done'
   ])
   hasBlock('mutation-pr.yml', [
     '- name: Mutate the page file ${{ matrix.file }}',
-    'if: ${{ matrix.config }}',
+    "if: ${{ matrix.config == 'stryker.page.config.json' }}",
     'run: npx stryker run "${{ matrix.config }}" --mutate "${{ matrix.file }}"'
   ])
   hasBlock('mutation-pr.yml', ['stryker.page.config.json) verdict=full ;;'])
+})
+
+void test('the built service worker has the mutation gate of the game logic [QA-9]', () => {
+  const config = readJson('stryker.worker.config.json')
+  assert.deepEqual(config.mutate, ['dist/sw.js'])
+  assert.equal(jsonObject(config.thresholds).break, 100)
+  assert.equal(
+    jsonObject(config.commandRunner).command,
+    'node --test --test-timeout=60000 delivery-checks/release-checks.js'
+  )
+  assert.equal(
+    jsonObject(readJson('package.json').scripts)['test:mutation:worker'],
+    'stryker run stryker.worker.config.json'
+  )
+  const onlyWorker = "if: ${{ matrix.config == 'stryker.worker.config.json' }}"
+  hasBlock('mutation.yml', [
+    `matrix=$(jq -c '.include += [{file: "dist/sw.js", name: "worker-sw", config: "stryker.worker.config.json"}]' <<< "$matrix")`,
+    'echo "files=$matrix" >> "$GITHUB_OUTPUT"'
+  ])
+  hasBlock('mutation-pr.yml', [
+    `entries+=('{"file":"dist/sw.js","name":"worker-sw","config":"stryker.worker.config.json"}')`,
+    `matrix=$(jq -n -c --args '{include: [$ARGS.positional[] | fromjson]}' "\${entries[@]}")`,
+    'echo "files=$matrix" >> "$GITHUB_OUTPUT"'
+  ])
+  for (const [name, run] of [
+    ['mutation.yml', 'npm run test:mutation:worker'],
+    [
+      'mutation-pr.yml',
+      'npx stryker run "${{ matrix.config }}" --mutate "${{ matrix.file }}"'
+    ]
+  ])
+    hasBlock(name, [
+      '- name: Build the service worker',
+      onlyWorker,
+      'run: npm run build',
+      '- name: Mutate the service worker ${{ matrix.file }}',
+      onlyWorker,
+      `run: ${run}`
+    ])
+  hasBlock('mutation-pr.yml', ['stryker.worker.config.json) verdict=full ;;'])
 })
 
 void test('the browser tests run in WebKit at iPhone size [QA-4]', () => {

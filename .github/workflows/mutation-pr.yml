@@ -11,7 +11,7 @@ name: Mutation testing on pull requests
 # rotation-table oracle read by test/saveOracle.js), the build, release
 # and coverage tooling (scripts/), the dependency and tool configuration
 # (package.json, package-lock.json, stryker.config.json,
-# stryker.page.config.json, the playwright and tsconfig files, the lint and format configs, .gitignore), and the
+# stryker.page.config.json, stryker.worker.config.json, the playwright and tsconfig files, the lint and format configs, .gitignore), and the
 # CI definitions (.github/, including this classifier). A change
 # touching the definition runs every game file, fresh and in full. A
 # changed path outside the definition does not trigger mutation: the
@@ -31,8 +31,9 @@ name: Mutation testing on pull requests
 # stay excluded. Each game file is mutated in its own parallel run, so
 # the full check takes about as long as its largest file and new game
 # files are picked up on their own. The page files listed in the plan job
-# run the same way with stryker.page.config.json. The weekly full run
-# covers the same files.
+# run the same way with stryker.page.config.json, and the built service
+# worker with stryker.worker.config.json. The weekly full run covers the
+# same files.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -106,6 +107,7 @@ jobs:
               package.json|package-lock.json) verdict=full ;;
               stryker.config.json|playwright.config.js|playwright.delivery.config.js) verdict=full ;;
               stryker.page.config.json) verdict=full ;;
+              stryker.worker.config.json) verdict=full ;;
               tsconfig.json|tsconfig.tests.json|tsconfig.generated-sw.json) verdict=full ;;
               eslint.config.mjs|.prettierrc.json|.prettierignore|ruff.toml|.gitignore) verdict=full ;;
               *) echo "$1" >> "$RUNNER_TEMP/unmatched.list" ;;
@@ -179,9 +181,12 @@ jobs:
               git cat-file -e "$head_sha:$f" || { echo "Page file missing at the head: $f; failing closed."; exit 1; }
               entries+=("$(jq -n -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '{file: $f, name: $n, config: "stryker.page.config.json"}')")
             done
+            # The built service worker has a mutation gate too (QA-9). It is
+            # not in git, so its shard builds the release first.
+            entries+=('{"file":"dist/sw.js","name":"worker-sw","config":"stryker.worker.config.json"}')
             matrix=$(jq -n -c --args '{include: [$ARGS.positional[] | fromjson]}' "${entries[@]}")
             echo "files=$matrix" >> "$GITHUB_OUTPUT"
-            echo "Full sweep: ${#game_files[@]} game files, ${#server_files[@]} server files and ${#page_files[@]} page files in ${#entries[@]} shards."
+            echo "Full sweep: ${#game_files[@]} game files, ${#server_files[@]} server files, ${#page_files[@]} page files and the service worker in ${#entries[@]} shards."
           else
             echo "files={\"include\":[]}" >> "$GITHUB_OUTPUT"
             echo "Zero mutation targets: no changed path is in the critical definition; the ordinary checks run separately."
@@ -232,7 +237,13 @@ jobs:
         if: ${{ !matrix.config }}
         run: npx stryker run --mutate "${{ matrix.file }}"
       - name: Mutate the page file ${{ matrix.file }}
-        if: ${{ matrix.config }}
+        if: ${{ matrix.config == 'stryker.page.config.json' }}
+        run: npx stryker run "${{ matrix.config }}" --mutate "${{ matrix.file }}"
+      - name: Build the service worker
+        if: ${{ matrix.config == 'stryker.worker.config.json' }}
+        run: npm run build
+      - name: Mutate the service worker ${{ matrix.file }}
+        if: ${{ matrix.config == 'stryker.worker.config.json' }}
         run: npx stryker run "${{ matrix.config }}" --mutate "${{ matrix.file }}"
       # A zero-mutant run reports NaN score and passes green even under
       # thresholds.break (NaN < break is false). Fail closed on an empty
@@ -240,7 +251,7 @@ jobs:
       - name: Verify this shard produced mutants
         shell: bash
         env:
-          REPORT: reports/mutation/${{ matrix.config && 'page/' || '' }}mutation.json
+          REPORT: reports/mutation/${{ matrix.config == 'stryker.worker.config.json' && 'worker/' || matrix.config && 'page/' || '' }}mutation.json
         run: |
           set -euo pipefail
           node <<'NODE'

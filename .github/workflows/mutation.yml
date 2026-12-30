@@ -65,8 +65,11 @@ jobs:
             git cat-file -e "HEAD:$f" || { echo "Page file missing: $f; failing closed."; exit 1; }
             matrix=$(jq -c --arg f "$f" --arg n "page-$(basename "$f" .js)" '.include += [{file: $f, name: $n, config: "stryker.page.config.json"}]' <<< "$matrix")
           done
+          # The built service worker has a mutation gate too (QA-9). It is not
+          # in git, so its shard builds the release first.
+          matrix=$(jq -c '.include += [{file: "dist/sw.js", name: "worker-sw", config: "stryker.worker.config.json"}]' <<< "$matrix")
           echo "files=$matrix" >> "$GITHUB_OUTPUT"
-          echo "${#game_files[@]} game files, ${#server_files[@]} server files and ${#page_files[@]} page files."
+          echo "${#game_files[@]} game files, ${#server_files[@]} server files, ${#page_files[@]} page files and the service worker."
   mutation:
     name: mutation (${{ matrix.name }})
     needs: plan
@@ -89,8 +92,14 @@ jobs:
         if: ${{ !matrix.config }}
         run: npm run test:mutation -- --mutate "${{ matrix.file }}"
       - name: Mutate the page file ${{ matrix.file }}
-        if: ${{ matrix.config }}
+        if: ${{ matrix.config == 'stryker.page.config.json' }}
         run: npm run test:mutation:page -- --mutate "${{ matrix.file }}"
+      - name: Build the service worker
+        if: ${{ matrix.config == 'stryker.worker.config.json' }}
+        run: npm run build
+      - name: Mutate the service worker ${{ matrix.file }}
+        if: ${{ matrix.config == 'stryker.worker.config.json' }}
+        run: npm run test:mutation:worker
       # Done-marker accounting, deliberately narrow, same scheme as
       # mutation-pr.yml: a marker attests that a shard with this name
       # finished successfully in some attempt of this workflow run.
