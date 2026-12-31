@@ -36,6 +36,7 @@ The game is fully static. The build writes the release to `dist` (`scripts/gener
 - High score and paused games are saved in `localStorage`, so you can continue later
 - The game pauses automatically when the tab is hidden
 - New Game on the pause screen asks before giving up the current game and starting another
+- Controllers rumble when a piece lands, when lines clear and at Game Over
 - Installable as an app: use Add to Home Screen (iPhone, Android) or the install button in the address bar (desktop Chrome and Edge) to play full screen without the browser bar, even offline
 
 ## Controls
@@ -71,6 +72,8 @@ Any controller with the standard mapping works through the Gamepad API.
 | Continue saved game     | Y                                                                     |
 | Pause or new game       | Menu / Start                                                          |
 | New game                | View / Select (on the pause screen, then A to confirm or B to cancel) |
+
+The controller rumbles when a piece you played with it lands, clears lines or ends the game. This needs a controller and a browser that support rumble. Safari does on Mac, but not on iPhone or iPad.
 
 ### Touch and mouse
 

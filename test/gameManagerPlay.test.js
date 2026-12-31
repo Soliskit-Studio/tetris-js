@@ -309,6 +309,80 @@ void test('the engine reports every action and timer, so the page draws only the
   assert.equal(changes, 6, 'gravity')
 })
 
+void test('every action and timer reports the strongest moment to feel, or none [INP-7]', () => {
+  /** @type {unknown[]} */
+  const moments = []
+  /** @param {import('./helpers.js').PieceSource} factory */
+  const play = (factory) => {
+    const played = newGame({
+      factory,
+      onChange: (moment) => {
+        moments.push(moment)
+      }
+    })
+    moments.length = 0
+    return played
+  }
+  /** @param {string} message @param {unknown[]} expected */
+  const felt = (message, ...expected) => {
+    assert.deepEqual(moments.splice(0), expected, message)
+  }
+
+  const { game, scheduler } = play(fixedFactory(cyan))
+  game.handleAction(PlayerAction.moveLeft)
+  game.handleAction(PlayerAction.rotate)
+  game.softDrop()
+  game.togglePause()
+  game.togglePause()
+  game.handleAction(PlayerAction.hold)
+  scheduler.advance(700)
+  felt('playing on', null, null, null, null, null, null, null)
+  game.handleAction(PlayerAction.drop)
+  felt('a hard drop', 'hardDrop')
+  game.handleAction(PlayerAction.moveLeft)
+  felt('the drop is not felt twice', null)
+  landOnSurface(game)
+  moments.length = 0
+  scheduler.advance(500)
+  felt('a piece that settles', 'lock')
+
+  for (const [lines, moment] of [
+    [1, 'oneLine'],
+    [2, 'twoLines'],
+    [3, 'threeLines'],
+    [4, 'fourLines']
+  ]) {
+    const { game } = play(fixedFactory(cyan))
+    fillRows(
+      game,
+      Array.from({ length: Number(lines) }, (_, i) => 19 - i),
+      [9]
+    )
+    dropVerticalIIntoColumn9(game)
+    assert.equal(moments.at(-1), moment)
+  }
+
+  const full = play(fixedFactory(cyan)).game
+  fillRows(full, [0, 1], [0])
+  moments.length = 0
+  full.handleAction(PlayerAction.drop)
+  felt('no room for the next piece', 'gameOver')
+
+  const swap = play(sequenceFactory([purple, yellow, green])).game
+  swap.handleAction(PlayerAction.hold)
+  swap.handleAction(PlayerAction.drop)
+  fillRows(swap, [1], [0, 1, 2, 6, 7, 8, 9])
+  moments.length = 0
+  swap.handleAction(PlayerAction.hold)
+  felt('no room for the held piece', 'gameOver')
+
+  const limit = play(fixedFactory(cyan)).game
+  limit.score = Number.MAX_SAFE_INTEGER - 100
+  fillRows(limit, [19], [9])
+  dropVerticalIIntoColumn9(limit)
+  assert.equal(moments.at(-1), 'gameOver', 'the score limit')
+})
+
 void test('checking for a saved game reads storage once, not on every frame [DSP-3]', () => {
   const storage = createMemoryStorage()
   const getItem = storage.getItem

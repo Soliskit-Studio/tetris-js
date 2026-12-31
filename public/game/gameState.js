@@ -28,6 +28,21 @@ export const PlayerAction = Object.freeze(
 
 /** @typedef {typeof PlayerAction[keyof typeof PlayerAction]} PlayerActionValue */
 
+/** What a player can feel on a controller that rumbles (INP-7). */
+export const Moment = Object.freeze(
+  /** @type {const} */ ({
+    lock: 'lock',
+    hardDrop: 'hardDrop',
+    oneLine: 'oneLine',
+    twoLines: 'twoLines',
+    threeLines: 'threeLines',
+    fourLines: 'fourLines',
+    gameOver: 'gameOver'
+  })
+)
+
+/** @typedef {typeof Moment[keyof typeof Moment]} MomentValue */
+
 /** @typedef {{ isFilled: boolean, color: string | null }} Cell */
 /** @typedef {Cell[][]} Board */
 

@@ -55,7 +55,7 @@ function pointer(page, type, init = {}) {
   )
 }
 
-void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP-2] [DSP-3] [DSP-4] [DSP-5] [DSP-6] [DSP-8] [INP-5] [INP-6] [STA-5]', async (t) => {
+void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP-2] [DSP-3] [DSP-4] [DSP-5] [DSP-6] [DSP-8] [INP-5] [INP-6] [INP-7] [STA-5]', async (t) => {
   const page = createPage(t, { randomValue: 0 })
   const contextRequests = page.canvases.map((canvas) =>
     t.mock.method(canvas, 'getContext')
@@ -336,6 +336,28 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
   page.raf.flush()
   assert.equal(el('newGameDialog').open, false)
   assert.equal(page.consoleErrors.length, reportsBeforeQuestion)
+
+  // A hard drop from the gamepad is felt, and one from the keyboard is not.
+  /** @type {unknown[][]} */
+  const rumbles = []
+  Object.assign(pad, {
+    vibrationActuator: {
+      /** @param {unknown[]} effect */
+      playEffect(...effect) {
+        rumbles.push(effect)
+        return Promise.resolve('complete')
+      }
+    }
+  })
+  pad.buttons[0].pressed = true
+  page.raf.flush()
+  pad.buttons[0].pressed = false
+  page.raf.flush()
+  key(page, 'Space')
+  keyUp(page, 'Space')
+  assert.deepEqual(rumbles, [
+    ['dual-rumble', { duration: 90, strongMagnitude: 0.5, weakMagnitude: 0.5 }]
+  ])
 
   // The New Game button starts a game outside the question too.
   el('newGameButton').click()
