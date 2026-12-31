@@ -513,7 +513,7 @@ function fakeActuator(answer = () => Promise.resolve('complete')) {
 }
 
 void test('each moment has its own rumble, stronger and longer for more lines [INP-7]', (t) => {
-  const { controller, pads } = setup(t)
+  const { controller, pads, tick } = setup(t)
   const vibrationActuator = fakeActuator()
   pads[0] = { ...gamepad({ x: 1 }), vibrationActuator }
   for (const [
@@ -531,6 +531,7 @@ void test('each moment has its own rumble, stronger and longer for more lines [I
     ['gameOver', 600, 1, 0.5]
   ])) {
     controller.pollGamepads()
+    tick(200)
     controller.rumble(moment)
     assert.deepEqual(vibrationActuator.played.splice(0), [
       ['dual-rumble', { duration, strongMagnitude, weakMagnitude }]
@@ -539,7 +540,7 @@ void test('each moment has its own rumble, stronger and longer for more lines [I
 })
 
 void test('only a piece played with the gamepad rumbles [INP-7]', (t) => {
-  const { controller, pads, fire } = setup(t)
+  const { controller, pads, fire, tick } = setup(t)
   const vibrationActuator = fakeActuator()
   /** @param {PadOptions} [state] */
   const poll = (state) => {
@@ -560,6 +561,7 @@ void test('only a piece played with the gamepad rumbles [INP-7]', (t) => {
   poll({ x: 1 })
   rumbles('the stick to the side', 1)
   poll({ y: 1 })
+  tick(50)
   rumbles('the stick down', 1)
   poll({ x: 0.2, y: 0.2 })
   rumbles('a stick at rest', 0)
@@ -626,6 +628,48 @@ void test('a Hold counts only when the game accepts it [INP-7]', (t) => {
   manager.canHoldTetromino = false
   assert.equal(rumblesAfter('x'), 0, 'a refused Hold')
   assert.equal(rumblesAfter('a'), 1, 'a drop after a refused Hold')
+})
+
+void test('a held direction counts only while it moves the piece [INP-7]', (t) => {
+  const { controller, pads, key, tick } = setup(t)
+  const vibrationActuator = fakeActuator()
+  /** @param {PadOptions} [state] */
+  const poll = (state) => {
+    pads[0] = { ...gamepad(state), vibrationActuator }
+    controller.pollGamepads()
+  }
+  /** @param {string} message @param {number} times */
+  const rumbles = (message, times) => {
+    controller.rumble('lock')
+    assert.equal(vibrationActuator.played.splice(0).length, times, message)
+  }
+  poll({ pressed: ['left'] })
+  rumbles('the pad moves', 1)
+  key('KeyD')
+  rumbles('the key takes over', 0)
+  poll({ pressed: ['left'] })
+  tick(300)
+  rumbles('the pad held under a newer key', 0)
+  key('KeyD', false)
+  rumbles('the pad back in control moves at once', 1)
+  tick(200)
+  rumbles('the pad moving again', 1)
+  rumbles('at once after a lock or Hold', 0)
+  tick(40)
+  rumbles('the next repeat', 1)
+
+  poll()
+  controller.forgetPadPlay()
+  key('KeyS')
+  tick(100)
+  rumbles('a soft drop from the keyboard', 0)
+  key('KeyS', false)
+  poll({ pressed: ['down'] })
+  tick(50)
+  rumbles('a soft drop from the pad', 1)
+  key('KeyS')
+  tick(50)
+  rumbles('the pad still dropping with a key held too', 1)
 })
 
 void test('a hard drop rumbles with the press that made it [INP-7]', (t) => {

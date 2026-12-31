@@ -340,7 +340,6 @@ export class InputController {
       previousDrops
     )
     this.padDirection = direction
-    this.notePadHolds()
     this.updateSoftDrop()
     if (movementChanged) this.resumeHeldMovement()
   }
@@ -432,18 +431,6 @@ export class InputController {
     }
   }
 
-  // A stick or pad held in play keeps playing the pieces that follow. Keys
-  // held on the keyboard are kept under names, the pad's holds under symbols.
-  notePadHolds() {
-    if (
-      this.gameManager.state === GameState.playing &&
-      [...this.heldDirections.keys(), ...this.heldDrops].some(
-        (token) => typeof token === 'symbol'
-      )
-    )
-      this.padInUse = true
-  }
-
   // What the gamepad played before no longer counts.
   forgetPadPlay() {
     this.padInUse = false
@@ -525,16 +512,26 @@ export class InputController {
     if (this.movement === action) return
     this.movement = action
     clearTimeout(this.movementTimer)
-    this.gameManager.handleAction(action)
+    this.movePiece(action)
     const repeat = () => {
       if (this.gameManager.state !== GameState.playing) {
         this.stopMoving()
         return
       }
-      this.gameManager.handleAction(action)
+      this.movePiece(action)
       this.movementTimer = setTimeout(repeat, ARR_INTERVAL_MS)
     }
     this.movementTimer = setTimeout(repeat, DAS_DELAY_MS)
+  }
+
+  // Moves for the newest hold, which is the one in control. Only a move the
+  // gamepad makes counts as playing the piece with it: the pad's holds are
+  // kept under symbols and keys under names.
+  /** @param {PlayerActionValue} action */
+  movePiece(action) {
+    if (typeof [...this.heldDirections.keys()].at(-1) === 'symbol')
+      this.padInUse = true
+    this.gameManager.handleAction(action)
   }
 
   stopMoving() {
@@ -561,6 +558,8 @@ export class InputController {
         this.stopSoftDrop()
         return
       }
+      if ([...this.heldDrops].some((token) => typeof token === 'symbol'))
+        this.padInUse = true
       this.gameManager.softDrop()
     }, SOFT_DROP_INTERVAL_MS)
   }
