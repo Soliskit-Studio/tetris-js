@@ -13,7 +13,7 @@ import { GameState, Moment, PlayerAction } from './gameState.js'
 /** @typedef {import('./gameState.js').MomentValue} MomentValue */
 /** @typedef {import('./gameState.js').PlayerActionValue} PlayerActionValue */
 /** @typedef {import('./gameManager.js').GameManager} GameManager */
-/** @typedef {Pick<GameManager, 'state' | 'isConfirmingNewGame' | 'handleAction' | 'togglePause' | 'softDrop' | 'cancelNewGame'>} Controllable */
+/** @typedef {Pick<GameManager, 'state' | 'isConfirmingNewGame' | 'canHoldTetromino' | 'handleAction' | 'togglePause' | 'softDrop' | 'cancelNewGame'>} Controllable */
 /**
  * The New Game question's buttons, which the page shows: move selects the
  * button before (-1) or after (1) the selected one, and press presses the
@@ -419,10 +419,12 @@ export class InputController {
       )
       for (const action of actions) {
         // Noted before it acts, so a hard drop is felt by the press that
-        // made it. Continue only loads a saved game, so it plays no piece.
+        // made it. Continue only loads a saved game, and a Hold the game
+        // refuses does nothing, so neither plays a piece.
         if (
           this.gameManager.state === GameState.playing &&
-          action !== PlayerAction.continueGame
+          action !== PlayerAction.continueGame &&
+          (action !== PlayerAction.hold || this.gameManager.canHoldTetromino)
         )
           this.padInUse = true
         this.gameManager.handleAction(action)

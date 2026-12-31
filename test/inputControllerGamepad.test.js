@@ -610,6 +610,24 @@ void test('only gamepad input that plays a piece in play counts [INP-7]', (t) =>
   assert.equal(vibrationActuator.played.length, 0, 'a stick held into a pause')
 })
 
+void test('a Hold counts only when the game accepts it [INP-7]', (t) => {
+  const { manager, controller, pads } = setup(t)
+  const vibrationActuator = fakeActuator()
+  /** @param {PadButton} button */
+  const rumblesAfter = (button) => {
+    pads[0] = { ...gamepad({ pressed: [button] }), vibrationActuator }
+    controller.pollGamepads()
+    pads[0] = { ...gamepad(), vibrationActuator }
+    controller.pollGamepads()
+    controller.rumble('lock')
+    return vibrationActuator.played.splice(0).length
+  }
+  assert.equal(rumblesAfter('x'), 1, 'an accepted Hold')
+  manager.canHoldTetromino = false
+  assert.equal(rumblesAfter('x'), 0, 'a refused Hold')
+  assert.equal(rumblesAfter('a'), 1, 'a drop after a refused Hold')
+})
+
 void test('a hard drop rumbles with the press that made it [INP-7]', (t) => {
   const { manager, controller, pads } = setup(t)
   const vibrationActuator = fakeActuator()

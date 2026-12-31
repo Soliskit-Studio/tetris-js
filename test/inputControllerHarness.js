@@ -9,7 +9,7 @@ import { present, remove } from './json.js'
  * @typedef {{ code: string, repeat: boolean, metaKey: boolean, ctrlKey: boolean, altKey: boolean, prevented: boolean, preventDefault: () => void }} FakeKeyEvent
  * @typedef {Partial<FakeKeyEvent> & { gamepad?: FakePad | null }} FakeEvent
  * @typedef {(event: FakeEvent) => void} Listener
- * @typedef {{ state: import('../public/game/gameState.js').GameStateValue, isConfirmingNewGame: boolean, actions: string[], handleAction: (action: string) => void, togglePause: () => void, softDrop: () => void, cancelNewGame: () => void }} FakeManager
+ * @typedef {{ state: import('../public/game/gameState.js').GameStateValue, isConfirmingNewGame: boolean, canHoldTetromino: boolean, actions: string[], handleAction: (action: string) => void, togglePause: () => void, softDrop: () => void, cancelNewGame: () => void }} FakeManager
  * @typedef {'a'|'b'|'x'|'y'|'lb'|'rb'|'view'|'menu'|'up'|'down'|'left'|'right'} PadButton
  * @typedef {{ pressed?: PadButton[], x?: number, y?: number }} PadOptions
  * @typedef {{ playEffect: (type: string, effect: unknown) => Promise<unknown> }} FakeActuator
@@ -78,6 +78,7 @@ export function setup(t) {
   const manager = {
     state: GameState.playing,
     isConfirmingNewGame: false,
+    canHoldTetromino: true,
     actions,
     /** @param {string} action */
     handleAction(action) {
