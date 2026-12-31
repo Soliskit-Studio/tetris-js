@@ -569,6 +569,47 @@ void test('only a piece played with the gamepad rumbles [INP-7]', (t) => {
   rumbles('a gamepad that has gone', 0)
 })
 
+void test('only gamepad input that plays a piece in play counts [INP-7]', (t) => {
+  const { manager, controller, pads, key } = setup(t)
+  const vibrationActuator = fakeActuator()
+  /** @param {PadOptions} [state] */
+  const poll = (state) => {
+    pads[0] = { ...gamepad(state), vibrationActuator }
+    controller.pollGamepads()
+  }
+  /** @param {PadOptions} state @param {string} message */
+  const still = (state, message) => {
+    poll(state)
+    poll()
+    controller.rumble('lock')
+    assert.equal(vibrationActuator.played.splice(0).length, 0, message)
+  }
+  still({ pressed: ['menu'] }, 'Menu')
+  still({ pressed: ['view'] }, 'View')
+  still({ pressed: ['y'] }, 'Continue')
+  manager.state = GameState.paused
+  still({ pressed: ['b'] }, 'a button while paused')
+  manager.state = GameState.gameOver
+  still({ pressed: ['a'] }, 'a button at Game Over')
+  manager.state = GameState.playing
+  manager.isConfirmingNewGame = true
+  still({ pressed: ['a'] }, 'an answer to the New Game question')
+  manager.isConfirmingNewGame = false
+  key('KeyA')
+  still({}, 'a key held on the keyboard')
+  key('KeyA', false)
+  key('KeyS')
+  still({}, 'a soft drop key held')
+  key('KeyS', false)
+
+  poll({ x: 1 })
+  manager.state = GameState.paused
+  controller.forgetPadPlay()
+  poll({ x: 1 })
+  controller.rumble('lock')
+  assert.equal(vibrationActuator.played.length, 0, 'a stick held into a pause')
+})
+
 void test('a hard drop rumbles with the press that made it [INP-7]', (t) => {
   const { manager, controller, pads } = setup(t)
   const vibrationActuator = fakeActuator()

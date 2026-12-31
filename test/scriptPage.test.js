@@ -359,6 +359,31 @@ void test('the page admits, sizes, plays, pauses, confirms and ends [APP-7] [DSP
     ['dual-rumble', { duration: 90, strongMagnitude: 0.5, weakMagnitude: 0.5 }]
   ])
 
+  // A piece the gamepad rotates is felt when the keyboard drops it, unless a
+  // pause or a Hold came in between.
+  const rotateWithPad = () => {
+    pad.buttons[1].pressed = true
+    page.raf.flush()
+    pad.buttons[1].pressed = false
+    page.raf.flush()
+  }
+  const tapKey = (/** @type {string} */ code) => {
+    key(page, code)
+    keyUp(page, code)
+  }
+  rotateWithPad()
+  tapKey('KeyP')
+  tapKey('KeyP')
+  tapKey('Space')
+  assert.equal(rumbles.length, 1, 'paused')
+  rotateWithPad()
+  tapKey('KeyH')
+  tapKey('Space')
+  assert.equal(rumbles.length, 1, 'held')
+  rotateWithPad()
+  tapKey('Space')
+  assert.equal(rumbles.length, 2, 'played with the gamepad')
+
   // The New Game button starts a game outside the question too.
   el('newGameButton').click()
   page.raf.flush()

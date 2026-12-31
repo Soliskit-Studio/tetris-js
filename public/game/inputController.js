@@ -124,7 +124,7 @@ export class InputController {
     this.padDrops = new Set()
     /** Blur blocks horizontal and down pad input until both return to rest. */
     this.padNeedsRest = false
-    /** Whether the gamepad has been used since the last moment to feel. */
+    /** Whether the gamepad has played the piece that is falling. */
     this.padInUse = false
     /** @type {GamepadHapticActuator | null | undefined} Missing where the browser or gamepad has no rumble. */
     this.padActuator = undefined
@@ -330,10 +330,6 @@ export class InputController {
     const previousDrops = this.padDrops
     this.padDirections = directions
     this.padDrops = drops
-    // Before anything acts, so a hard drop is felt by the press that made it.
-    // A button still held from before has already acted.
-    if (newPresses.size > 0 || directions.size > 0 || drops.size > 0)
-      this.padInUse = true
     if (this.answerQuestionWithPad(newPresses, direction)) return
     this.actOnPadButtons(newPresses)
     const movementChanged = this.admitPadHolds(
@@ -344,6 +340,7 @@ export class InputController {
       previousDrops
     )
     this.padDirection = direction
+    this.notePadHolds()
     this.updateSoftDrop()
     if (movementChanged) this.resumeHeldMovement()
   }
@@ -420,8 +417,34 @@ export class InputController {
           ([, action]) => action
         )
       )
-      for (const action of actions) this.gameManager.handleAction(action)
+      for (const action of actions) {
+        // Noted before it acts, so a hard drop is felt by the press that
+        // made it. Continue only loads a saved game, so it plays no piece.
+        if (
+          this.gameManager.state === GameState.playing &&
+          action !== PlayerAction.continueGame
+        )
+          this.padInUse = true
+        this.gameManager.handleAction(action)
+      }
     }
+  }
+
+  // A stick or pad held in play keeps playing the pieces that follow. Keys
+  // held on the keyboard are kept under names, the pad's holds under symbols.
+  notePadHolds() {
+    if (
+      this.gameManager.state === GameState.playing &&
+      [...this.heldDirections.keys(), ...this.heldDrops].some(
+        (token) => typeof token === 'symbol'
+      )
+    )
+      this.padInUse = true
+  }
+
+  // What the gamepad played before no longer counts.
+  forgetPadPlay() {
+    this.padInUse = false
   }
 
   // Admit only fresh physical holds made during play. Remember spent
@@ -594,8 +617,8 @@ export class InputController {
     }
   }
 
-  // Rumbles the gamepad for a moment in play. Only a piece the gamepad played
-  // is felt, so one lying on the desk stays still while the player uses the
+  // Rumbles the gamepad for a moment in play. Only a piece the gamepad moved,
+  // rotated, dropped or held during play is felt, so one lying on the desk stays still while the player uses the
   // keyboard or touch. A refused rumble is not a problem to report: the game
   // plays the same without it.
   /** @param {MomentValue} moment */

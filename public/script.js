@@ -40,9 +40,19 @@ const gameManager = new GameManager({
 // The guard finishes the operation and its checks before this callback.
 // A fault stays over (or never reaches this callback), so only a completed
 // New Game or accepted Continue clears the cause on the default page route.
+/** @type {object | null} The held piece as of the last change. */
+let heldPiece = null
 /** @param {import('./game/gameState.js').MomentValue | null} moment */
 function engineChanged(moment) {
   if (moment) inputController.rumble(moment)
+  // A pause, Game Over or Hold, by any route, starts over: what the gamepad
+  // played before it does not make the next piece to lock felt.
+  if (
+    gameManager.state !== GameState.playing ||
+    gameManager.heldTetromino !== heldPiece
+  )
+    inputController.forgetPadPlay()
+  heldPiece = gameManager.heldTetromino
   if (gameManager.state === GameState.gameOver)
     inputController.releaseForPause()
   // Pausing by any route ends a board gesture, so a contact still held after
