@@ -6,10 +6,11 @@
 // counterclockwise, X hold, Y continue, Menu/Start pause or new game,
 // View/Select new game. While the pause screen asks to confirm New Game,
 // left and right move between its buttons, A presses the selected one and B
-// cancels.
+// cancels. The gamepad rumbles as RUMBLES says for the pieces it plays.
 
-import { GameState, PlayerAction } from './gameState.js'
+import { GameState, Moment, PlayerAction } from './gameState.js'
 
+/** @typedef {import('./gameState.js').MomentValue} MomentValue */
 /** @typedef {import('./gameState.js').PlayerActionValue} PlayerActionValue */
 /** @typedef {import('./gameManager.js').GameManager} GameManager */
 /** @typedef {Pick<GameManager, 'state' | 'isConfirmingNewGame' | 'handleAction' | 'togglePause' | 'softDrop' | 'cancelNewGame'>} Controllable */
@@ -23,6 +24,19 @@ import { GameState, PlayerAction } from './gameState.js'
 const DAS_DELAY_MS = 167
 const ARR_INTERVAL_MS = 33
 const SOFT_DROP_INTERVAL_MS = 50
+
+// How each moment feels: how many milliseconds it lasts, then how hard the
+// strong (low) and the weak (high) motor run, from 0 to 1. Change it here.
+/** @type {Record<MomentValue, [number, number, number]>} */
+const RUMBLES = {
+  [Moment.lock]: [60, 0, 0.5],
+  [Moment.hardDrop]: [90, 0.5, 0.5],
+  [Moment.oneLine]: [150, 0.6, 0.6],
+  [Moment.twoLines]: [200, 0.7, 0.7],
+  [Moment.threeLines]: [250, 0.8, 0.8],
+  [Moment.fourLines]: [400, 1, 1],
+  [Moment.gameOver]: [600, 1, 0.5]
+}
 
 /** @type {Record<string, string>} */
 const KEY_ALIASES = {
@@ -110,6 +124,10 @@ export class InputController {
     this.padDrops = new Set()
     /** Blur blocks horizontal and down pad input until both return to rest. */
     this.padNeedsRest = false
+    /** Whether the gamepad has been used since the last moment to feel. */
+    this.padInUse = false
+    /** @type {GamepadHapticActuator | null | undefined} Missing where the browser or gamepad has no rumble. */
+    this.padActuator = undefined
 
     window.addEventListener('keydown', (event) => {
       this.handleKey(event, true)
@@ -289,6 +307,7 @@ export class InputController {
         .filter(([, index]) => gamepad.buttons[index]?.pressed)
         .map(([name]) => name)
     )
+    this.padActuator = gamepad.vibrationActuator
     // Browser axes are +1 down, GameController's are +1 up, so flip y.
     this.processInput(pressed, gamepad.axes[0] ?? 0, -(gamepad.axes[1] ?? 0))
     return true
@@ -311,6 +330,10 @@ export class InputController {
     const previousDrops = this.padDrops
     this.padDirections = directions
     this.padDrops = drops
+    // Before anything acts, so a hard drop is felt by the press that made it.
+    // A button still held from before has already acted.
+    if (newPresses.size > 0 || directions.size > 0 || drops.size > 0)
+      this.padInUse = true
     if (this.answerQuestionWithPad(newPresses, direction)) return
     this.actOnPadButtons(newPresses)
     const movementChanged = this.admitPadHolds(
@@ -541,6 +564,7 @@ export class InputController {
   // acting on them, so the next poll needs a release and a fresh press.
   releaseForDisconnect() {
     this.releaseForPause()
+    this.padInUse = false
     // Disconnect remains a keyboard reset, unlike an ordinary pause.
     this.heldKeys.clear()
     try {
@@ -568,6 +592,20 @@ export class InputController {
     } catch (error) {
       this.reportPadError(error)
     }
+  }
+
+  // Rumbles the gamepad for a moment in play. Only a piece the gamepad played
+  // is felt, so one lying on the desk stays still while the player uses the
+  // keyboard or touch. A refused rumble is not a problem to report: the game
+  // plays the same without it.
+  /** @param {MomentValue} moment */
+  rumble(moment) {
+    if (!this.padInUse) return
+    this.padInUse = false
+    const [duration, strongMagnitude, weakMagnitude] = RUMBLES[moment]
+    this.padActuator
+      ?.playEffect('dual-rumble', { duration, strongMagnitude, weakMagnitude })
+      .catch(() => {})
   }
 
   // The player is told first, so a refused console report cannot hide it.

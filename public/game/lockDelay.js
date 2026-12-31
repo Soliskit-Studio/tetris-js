@@ -1,7 +1,7 @@
 // Lock delay: the short grace between a piece coming to rest and locking in
 // place, with the limited resets that keep a piece from floating forever.
 
-import { GameState } from './gameState.js'
+import { GameState, Moment } from './gameState.js'
 import { isPlaying } from './gameLoop.js'
 
 /** @typedef {import('./gameManager.js').GameManager} GameManager */
@@ -81,6 +81,8 @@ export function cancelLockDelay(game) {
 
 /** @param {GameManager} game */
 export function lockAndSpawnNext(game) {
+  // A hard drop has already said so; a cleared line or Game Over replaces either.
+  game.moment ??= Moment.lock
   game.lockTetrominoInPlace()
   const clearedLines = game.clearFullRows()
   if (game.state !== GameState.playing) return

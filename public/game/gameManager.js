@@ -15,6 +15,7 @@
 import { below, position } from './position.js'
 import {
   GameState,
+  Moment,
   PlayerAction,
   UPCOMING_COUNT,
   createBoard
@@ -65,6 +66,7 @@ export {
 
 /** @typedef {import('./gameState.js').Board} Board */
 /** @typedef {import('./gameState.js').GameStateValue} GameStateValue */
+/** @typedef {import('./gameState.js').MomentValue} MomentValue */
 /** @typedef {import('./gameState.js').PlayerActionValue} PlayerActionValue */
 /** @typedef {import('./tetromino.js').Tetromino} Tetromino */
 /** @typedef {import('./managerStorage.js').KeyValueStorage} KeyValueStorage */
@@ -83,11 +85,20 @@ export {
  * @property {Scheduler<unknown>} [scheduler] Defaults to the browser timers.
  * @property {PieceSource} [factory] Defaults to a 7 bag.
  * @property {(fault: Fault) => void} [onFault] Defaults to console.error.
- * @property {() => void} [onChange] Called after every action and timer, so the page knows to draw.
+ * @property {(moment: MomentValue | null) => void} [onChange] Called after every action and timer,
+ *   so the page knows to draw, with what a player can feel, if anything.
  */
 
 /** @type {Record<number, number>} */
 const LINE_SCORES = { 1: 100, 2: 300, 3: 500, 4: 800 }
+
+/** @type {Record<number, MomentValue>} */
+const LINE_MOMENTS = {
+  1: Moment.oneLine,
+  2: Moment.twoLines,
+  3: Moment.threeLines,
+  4: Moment.fourLines
+}
 
 /** @type {Scheduler<ReturnType<typeof globalThis.setTimeout>>} */
 const defaultScheduler = {
@@ -136,6 +147,8 @@ export class GameManager {
     this.isConfirmingNewGame = false
     /** Counts every change to the locked blocks, so the page knows when to redraw them. */
     this.boardVersion = 0
+    /** @type {MomentValue | null} The strongest thing to feel in the current action or timer. */
+    this.moment = null
     this.score = 0
     this.currentTetromino = this.factory.generate().spawned(this.columns)
     this.nextTetrominos = this.generateUpcoming()
@@ -215,6 +228,7 @@ export class GameManager {
 
     if (!this.currentTetromino.fits(this.gameBoard)) {
       this.state = GameState.gameOver
+      this.moment = Moment.gameOver
       this.isSessionSaved = false
       this.stopGameLoop()
     } else {
@@ -286,6 +300,7 @@ export class GameManager {
       if (row.every((cell) => cell.isFilled)) completedLineIndices.push(index)
     })
     if (completedLineIndices.length === 0) return false
+    this.moment = LINE_MOMENTS[completedLineIndices.length]
     const award = LINE_SCORES[completedLineIndices.length]
     const crossesLimit = award > Number.MAX_SAFE_INTEGER - this.score
     // Remove from the bottom up so earlier removals do not shift later ones.
@@ -308,6 +323,7 @@ export class GameManager {
   endScoreLimitedGame() {
     this.highScore = Math.max(this.highScore, this.score)
     this.state = GameState.gameOver
+    this.moment = Moment.gameOver
     this.stopGameLoop()
     this.cancelLockDelay()
     this.isSessionSaved = false
@@ -462,6 +478,7 @@ export class GameManager {
 
   hardDrop() {
     if (this.state !== GameState.playing) return
+    this.moment = Moment.hardDrop
     // Locking brings in the next piece, which resets the lock delay.
     this.currentTetromino.position = this.ghostTetromino.position
     this.lockAndSpawnNext()
@@ -492,6 +509,7 @@ export class GameManager {
       const incoming = this.heldTetromino.spawned(this.columns)
       if (!incoming.fits(this.gameBoard)) {
         this.state = GameState.gameOver
+        this.moment = Moment.gameOver
         this.isSessionSaved = false
         return
       }

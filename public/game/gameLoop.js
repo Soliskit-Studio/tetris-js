@@ -51,14 +51,15 @@ export function schedule(game, callback, ms) {
 }
 
 // Runs one operation, catching errors and checking the invariants after
-// it, then reports that the game may have changed.
+// it, then reports that the game may have changed and what to feel.
 /**
  * @param {GameManager} game
  * @param {() => void} operation
  */
 export function guard(game, operation) {
+  game.moment = null
   game.runChecked(operation)
-  game.onChange()
+  game.onChange(game.moment)
 }
 
 /**

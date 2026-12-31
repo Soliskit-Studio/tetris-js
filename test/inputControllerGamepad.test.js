@@ -496,6 +496,110 @@ void test('after a pause stops a held key repeating, the stick can move the piec
   ])
 })
 
+// Rumble
+
+/** @param {() => Promise<unknown>} [answer] */
+function fakeActuator(answer = () => Promise.resolve('complete')) {
+  /** @type {unknown[][]} */
+  const played = []
+  return {
+    played,
+    /** @param {unknown[]} effect */
+    playEffect(...effect) {
+      played.push(effect)
+      return answer()
+    }
+  }
+}
+
+void test('each moment has its own rumble, stronger and longer for more lines [INP-7]', (t) => {
+  const { controller, pads } = setup(t)
+  const vibrationActuator = fakeActuator()
+  pads[0] = { ...gamepad({ x: 1 }), vibrationActuator }
+  for (const [
+    moment,
+    duration,
+    strongMagnitude,
+    weakMagnitude
+  ] of /** @type {const} */ ([
+    ['lock', 60, 0, 0.5],
+    ['hardDrop', 90, 0.5, 0.5],
+    ['oneLine', 150, 0.6, 0.6],
+    ['twoLines', 200, 0.7, 0.7],
+    ['threeLines', 250, 0.8, 0.8],
+    ['fourLines', 400, 1, 1],
+    ['gameOver', 600, 1, 0.5]
+  ])) {
+    controller.pollGamepads()
+    controller.rumble(moment)
+    assert.deepEqual(vibrationActuator.played.splice(0), [
+      ['dual-rumble', { duration, strongMagnitude, weakMagnitude }]
+    ])
+  }
+})
+
+void test('only a piece played with the gamepad rumbles [INP-7]', (t) => {
+  const { controller, pads, fire } = setup(t)
+  const vibrationActuator = fakeActuator()
+  /** @param {PadOptions} [state] */
+  const poll = (state) => {
+    pads[0] = { ...gamepad(state), vibrationActuator }
+    controller.pollGamepads()
+  }
+  /** @param {string} message @param {number} times */
+  const rumbles = (message, times) => {
+    controller.rumble('lock')
+    assert.equal(vibrationActuator.played.splice(0).length, times, message)
+  }
+  poll()
+  rumbles('a gamepad nobody has touched stays still', 0)
+  poll({ pressed: ['b'] })
+  poll()
+  rumbles('a button', 1)
+  rumbles('the next piece, played another way', 0)
+  poll({ x: 1 })
+  rumbles('the stick to the side', 1)
+  poll({ y: 1 })
+  rumbles('the stick down', 1)
+  poll({ x: 0.2, y: 0.2 })
+  rumbles('a stick at rest', 0)
+  poll({ pressed: ['b'] })
+  pads[0] = null
+  fire('gamepaddisconnected')
+  rumbles('a gamepad that has gone', 0)
+})
+
+void test('a hard drop rumbles with the press that made it [INP-7]', (t) => {
+  const { manager, controller, pads } = setup(t)
+  const vibrationActuator = fakeActuator()
+  manager.handleAction = () => {
+    controller.rumble('hardDrop')
+  }
+  pads[0] = { ...gamepad({ pressed: ['a'] }), vibrationActuator }
+  controller.pollGamepads()
+  assert.equal(vibrationActuator.played.length, 1)
+})
+
+void test('a browser or gamepad without rumble, or one that refuses it, plays on with no notice [INP-7]', async (t) => {
+  const { manager, controller, pads, frames, problems } = setup(t)
+  const refusing = fakeActuator(() => Promise.reject(new Error('refused')))
+  manager.handleAction = (action) => {
+    manager.actions.push(action)
+    controller.rumble('hardDrop')
+  }
+  for (const vibrationActuator of [undefined, null, refusing]) {
+    manager.actions = []
+    pads[0] = { ...gamepad({ pressed: ['a'] }), vibrationActuator }
+    present(frames.shift())()
+    pads[0] = { ...gamepad(), vibrationActuator }
+    present(frames.shift())()
+    assert.deepEqual(manager.actions, [PlayerAction.drop])
+  }
+  assert.equal(refusing.played.length, 1)
+  await new Promise(setImmediate) // an unhandled refusal would fail the test
+  assert.deepEqual(problems, [])
+})
+
 void test('a pad that fails every frame is reported once per streak [SAF-5]', (t) => {
   const { frames, problems } = setup(t)
   const report = t.mock.method(console, 'error', () => {})

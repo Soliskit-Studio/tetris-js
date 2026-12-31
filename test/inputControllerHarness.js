@@ -12,7 +12,8 @@ import { present, remove } from './json.js'
  * @typedef {{ state: import('../public/game/gameState.js').GameStateValue, isConfirmingNewGame: boolean, actions: string[], handleAction: (action: string) => void, togglePause: () => void, softDrop: () => void, cancelNewGame: () => void }} FakeManager
  * @typedef {'a'|'b'|'x'|'y'|'lb'|'rb'|'view'|'menu'|'up'|'down'|'left'|'right'} PadButton
  * @typedef {{ pressed?: PadButton[], x?: number, y?: number }} PadOptions
- * @typedef {{ connected: boolean, buttons: Array<{ pressed: boolean }>, axes: number[] }} FakePad
+ * @typedef {{ playEffect: (type: string, effect: unknown) => Promise<unknown> }} FakeActuator
+ * @typedef {{ connected: boolean, buttons: Array<{ pressed: boolean }>, axes: number[], vibrationActuator?: FakeActuator | null | undefined }} FakePad
  */
 
 // Installs a fake browser global the way a page would own it.
