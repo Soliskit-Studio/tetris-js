@@ -22,7 +22,7 @@ Then open http://localhost:4000. Set the `PORT` environment variable to use a di
 
 ## Deployment
 
-The game is fully static. The build writes the release to `dist` (`scripts/generate-release.mjs`). On every push to `main`, `.github/workflows/pages.yml` runs the unit and browser tests, and after it succeeds `.github/workflows/request-site.yml` asks the separate site repository to qualify that commit. That request qualifies the revision without publishing it. A Tetris change reaches the live site only through a successful site publish with that revision. A release starts with a push to the site's own `main` branch. This repository does not publish to GitHub Pages.
+The game is fully static. The build writes the release to `dist` (`scripts/generate-release.mjs`). On every push to `main`, `.github/workflows/pages.yml` runs the unit and browser tests, and after it succeeds `.github/workflows/request-site.yml` asks the separate site repository to publish that commit. The site checks the commit again and publishes it only if those checks pass and the latest test run for its own `main` commit succeeded. A Tetris change reaches the live site only through a successful site publish with that revision. A push to the site's own `main` branch also starts a release. This repository does not publish to GitHub Pages.
 
 ## Features
 
