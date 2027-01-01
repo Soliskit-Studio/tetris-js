@@ -226,11 +226,25 @@ export class InputController {
    * @returns {boolean}
    */
   rememberKey(event, pressed) {
-    if (pressed && (event.metaKey || event.ctrlKey || event.altKey))
+    if (pressed && (event.metaKey || event.ctrlKey || event.altKey)) {
+      if (event.metaKey) this.releaseKeys()
       return false
+    }
     if (pressed && !event.repeat) this.heldKeys.add(event.code)
     else if (!pressed) this.heldKeys.delete(event.code)
     return true
+  }
+
+  // Pressing Cmd lets go of every held key, for the same reason. What the
+  // gamepad holds carries on.
+  releaseKeys() {
+    for (const code of this.heldKeys) {
+      this.heldDirections.delete(`key:${code}`)
+      this.heldDrops.delete(`key:${code}`)
+    }
+    this.heldKeys.clear()
+    this.resumeHeldMovement()
+    this.updateSoftDrop()
   }
 
   // While the pause screen asks to confirm New Game, keys belong to its
