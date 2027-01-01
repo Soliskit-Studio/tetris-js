@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { GameState, PlayerAction } from '../public/game/gameState.js'
-import { count, setup } from './inputControllerHarness.js'
+import { count, gamepad, setup } from './inputControllerHarness.js'
 
 // Keyboard
 
@@ -86,6 +86,50 @@ void test('a key pressed with Cmd, Ctrl or Alt never counts as held, so a lost k
   key('KeyD', false)
   tick(1000)
   assert.deepEqual(manager.actions, [PlayerAction.moveRight])
+})
+
+void test('pressing Cmd lets go of every held key, and Ctrl or Alt does not [INP-2] [INP-3]', (t) => {
+  const { manager, key, tick } = setup(t)
+  for (const [code, action] of [
+    ['KeyD', PlayerAction.moveRight],
+    ['KeyS', 'softDrop']
+  ]) {
+    manager.actions = []
+    key(code)
+    key('ControlLeft', true, { ctrlKey: true })
+    key('AltLeft', true, { altKey: true })
+    tick(200)
+    assert.ok(count(manager, action) > 1, `${code} still repeats`)
+    // macOS sends no keyup for a key let go while Cmd is down.
+    key('MetaLeft', true, { metaKey: true })
+    manager.actions = []
+    tick(1000)
+    assert.deepEqual(manager.actions, [], code)
+    key('MetaLeft', false)
+    key(code)
+    assert.deepEqual(manager.actions, [action], 'the next press is fresh')
+    key(code, false)
+  }
+})
+
+void test('pressing Cmd leaves what the gamepad holds alone [INP-3]', (t) => {
+  const { manager, controller, key, pads, tick } = setup(t)
+  pads[0] = gamepad({ x: -1, y: 1 })
+  controller.pollGamepads()
+  key('KeyD')
+  key('KeyS')
+  manager.actions = []
+  key('MetaLeft', true, { metaKey: true })
+  controller.pollGamepads()
+  assert.deepEqual(
+    manager.actions,
+    [PlayerAction.moveLeft],
+    'back to the stick'
+  )
+  tick(200)
+  assert.equal(count(manager, PlayerAction.moveLeft), 2)
+  assert.ok(count(manager, 'softDrop') > 1)
+  assert.equal(count(manager, PlayerAction.moveRight), 0)
 })
 
 void test('key repeat events from holding a key are ignored [INP-3]', (t) => {
